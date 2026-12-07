@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballpark — the daily estimation game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="pinbar">
+  <form id="pinForm" autocomplete="off">
+    <label for="pin">Enter the PIN</label>
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN" required>
+    <button type="submit">Unlock</button>
+    <span id="pinMsg" class="pinmsg"></span>
+  </form>
+  <div id="pinOpen" hidden>
+    <span>Editing unlocked</span>
+    <button id="lock" class="ghost">Lock</button>
+  </div>
+</div>
+
+<section id="editor" hidden>
+  <div class="tabs">
+    <button class="tab active" data-tab="day">Questions by date</button>
+    <button class="tab" data-tab="bank">Question bank</button>
+    <button id="backup" class="ghost right">Download backup</button>
+  </div>
+  <p class="warn" id="persistWarn" hidden>Heads up: this server has no permanent storage set up (DATA_DIR), so edits can disappear when it restarts or redeploys. Download a backup after editing.</p>
+
+  <div id="tab-day">
+    <div class="row">
+      <label>Date (UTC) <input type="date" id="edDate"></label>
+      <span id="edStatus" class="pill"></span>
+    </div>
+    <div id="dayRows" class="rows"></div>
+    <div class="row">
+      <button id="dayAdd" class="ghost">+ Add question</button>
+      <button id="daySave">Save for this date</button>
+      <button id="dayReset" class="ghost">Go back to bank questions</button>
+    </div>
+  </div>
+
+  <div id="tab-bank" hidden>
+    <p class="meta">Days with no questions of their own pick 5 from this bank, without repeats until the bank is used up. Changing the bank changes which questions future days get.</p>
+    <div id="bankRows" class="rows"></div>
+    <div class="row">
+      <button id="bankAdd" class="ghost">+ Add question</button>
+      <button id="bankSave">Save bank</button>
+    </div>
+  </div>
+  <p id="edMsg" class="edmsg"></p>
+</section>
+
+<main>
+  <header>
+    <h1>Ballpark</h1>
+    <p class="sub">Five numbers a day. Get as close as you can.</p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <section id="game" hidden>
+    <div class="progress" id="progress"></div>
+    <p class="question" id="question"></p>
+    <form id="form" autocomplete="off">
+      <input id="guess" inputmode="decimal" placeholder="e.g. 4500, 3.2 million, 7e9" required>
+      <span class="unit" id="unit"></span>
+      <button type="submit">Guess</button>
+    </form>
+    <p class="hint" id="parsed"></p>
+    <div id="result" hidden>
+      <p class="answer" id="answer"></p>
+      <p class="score" id="qscore"></p>
+      <button id="next">Next</button>
+    </div>
+  </section>
+
+  <section id="done" hidden>
+    <h2>Today's score</h2>
+    <p class="big" id="total"></p>
+    <pre id="grid"></pre>
+    <button id="share">Copy results</button>
+    <p class="stats" id="stats"></p>
+    <p class="meta">A new puzzle arrives at midnight UTC.</p>
+  </section>
+
+  <details class="how">
+    <summary>How scoring works</summary>
+    <p>Each guess scores up to 100 points. Exact means 100. Being off by a factor of 10 means 50, and being off by a factor of 100 or more means 0. Shorthand works: <code>5k</code>, <code>2.5m</code>, <code>3 billion</code>, <code>6e23</code>.</p>
+  </details>
+</main>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
