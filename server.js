@@ -111,7 +111,10 @@ const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gem
 const geminiGone = new Set();   // model names Google says don't exist
 const geminiBusyUntil = {};     // model -> time it may be tried again after "high demand"
 let geminiLast = null;          // the last model that answered: tried first next time
-let geminiThinkOff = true;      // turned off if a model rejects the setting
+// Ways to keep the model from "thinking" for long, newest style last; null = send no thinking setting.
+// Models reject settings they don't know (400), so each model remembers the first one it accepted.
+const THINK_VARIANTS = [{ thinkingBudget: 0 }, { thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null];
+const geminiThink = {}; // model -> index into THINK_VARIANTS
 async function askGemini(prompt) {
   const deadline = Date.now() + 17000; // the game waits 20 s
   const now = Date.now();
@@ -120,11 +123,11 @@ async function askGemini(prompt) {
   order = [...order.filter(m => !(geminiBusyUntil[m] > now)), ...order.filter(m => geminiBusyUntil[m] > now)];
   let lastErr = null;
   for (const m of order) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let v = geminiThink[m] || 0; v < THINK_VARIANTS.length; v++) {
       const left = deadline - Date.now();
       if (left < 1500) throw lastErr || new Error('out of time');
       const gen = { responseMimeType: 'application/json', temperature: 0.2 };
-      if (geminiThinkOff) gen.thinkingConfig = { thinkingBudget: 0 }; // no slow "thinking" for a quick check
+      if (THINK_VARIANTS[v]) gen.thinkingConfig = THINK_VARIANTS[v];
       let r;
       try {
         r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
@@ -137,13 +140,15 @@ async function askGemini(prompt) {
       if (r.status === 404) { geminiGone.add(m); lastErr = new Error(`model ${m} not found`); break; }
       if (!r.ok) {
         const t = await r.text();
-        if (r.status === 400 && geminiThinkOff && /thinking/i.test(t)) { geminiThinkOff = false; continue; }
+        if (r.status === 400 && v < THINK_VARIANTS.length - 1) { lastErr = new Error(`Gemini ${m} 400 with ${JSON.stringify(THINK_VARIANTS[v])}`); continue; } // try the next setting
         lastErr = new Error(`Gemini ${m} ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}`); lastErr.status = r.status;
         if (r.status === 503 || r.status === 429 || r.status >= 500) { geminiBusyUntil[m] = Date.now() + 60e3; break; } // busy: try the next model
-        throw lastErr; // a bad key or bad request won't get better on another model
+        if (r.status === 401 || r.status === 403) throw lastErr; // a bad key won't work on another model either
+        break; // anything else: try the next model
       }
       const j = await r.json();
-      if (geminiLast !== m) console.log(`answers checked with ${m}`);
+      if (geminiLast !== m || geminiThink[m] !== v) console.log(`answers checked with ${m}, thinking setting ${JSON.stringify(THINK_VARIANTS[v])}`);
+      geminiThink[m] = v;
       geminiLast = m;
       const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
       if (text) return text;
