@@ -109,20 +109,32 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_BASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
 const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-2.5-flash,gemini-flash-latest,gemini-2.0-flash').split(',').map(s => s.trim()).filter(Boolean);
 let geminiModel = null; // the first model name that worked
+let geminiThinkOff = true; // turned off if a model rejects the setting
 async function askGemini(prompt) {
   const tryList = geminiModel ? [geminiModel] : GEMINI_MODELS;
   let lastErr = null;
   for (const m of tryList) {
-    const r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
-    });
-    if (r.status === 404) { lastErr = new Error(`model ${m} not found`); continue; }
-    if (!r.ok) { const t = await r.text(); const e = new Error(`Gemini ${r.status}: ${t.slice(0, 300)}`); e.status = r.status; throw e; }
-    const j = await r.json();
-    geminiModel = m;
-    return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || '').join('');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const gen = { responseMimeType: 'application/json', temperature: 0.2 };
+      if (geminiThinkOff) gen.thinkingConfig = { thinkingBudget: 0 }; // no slow "thinking" for a quick yes/no check
+      const t0 = Date.now();
+      const r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gen }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (r.status === 404) { lastErr = new Error(`model ${m} not found`); break; }
+      if (!r.ok) {
+        const t = await r.text();
+        if (r.status === 400 && geminiThinkOff && /thinking/i.test(t)) { geminiThinkOff = false; continue; }
+        const e = new Error(`Gemini ${m} ${r.status}: ${t.slice(0, 300)}`); e.status = r.status; throw e;
+      }
+      const j = await r.json();
+      if (geminiModel !== m) console.log(`answers checked with ${m} (${Date.now() - t0} ms)`);
+      geminiModel = m;
+      return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
+    }
   }
   throw lastErr || new Error('no Gemini model worked');
 }
