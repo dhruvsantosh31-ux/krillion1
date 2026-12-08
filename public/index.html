@@ -1,95 +1,852 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ballpark — the daily estimation game</title>
-<link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fathom</title>
+<meta name="claude:search" content="Fathom is a pixel-art underwater trivia game where rare but correct answers score more. Seven daily prompts with a short reading period and a 25-second timer; each answer is checked, rated in seven tiers from Miss and Sardine up to One in a Fathom, and sinks you 10 m per point toward 7,000 m through an animated ocean. It also has Unlimited dives, a calendar archive, themed packs, a pass-the-urchin party game, a profile with unlockable dive companions, and a friends leaderboard, with a retro CRT arcade look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: retro arcade dive, cosy then eerie.
+   IDEA: a pixel submersible log; every point is 10 m of real descent through one continuous ocean.
+   PICTURE: a full-screen pixel ocean canvas (reef, kelp, schools, jellies, glowing abyss, sea floor) behind everything, scrolling as you sink.
+   COLOUR and TYPE: navy-black water, turquoise and cyan UI, gold and coral highlights, tier colours; Press Start 2P headings, VT323 body.
+   LAYOUT: thin HUD with depth, one centred pixel panel per screen; panels stack full-width on phones. */
+:root{color-scheme:dark;--ink:#e6fbff;--pale:#a9e9f0;--mut:#7fb2bf;--navy:#030b16;--panel:rgba(4,16,30,.88);--line:#1f6f80;--cyan:#3fe0ff;--teal:#2bb3a8;--gold:#ffd84d;--coral:#ff8a5c;--px:'Press Start 2P',monospace;--mono:'VT323',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--navy);color:var(--ink);font:22px/1.2 var(--mono);overflow-x:clip;min-height:100vh}
+#bg{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;z-index:0}
+#crt{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);animation:flick 4s steps(2) infinite}
+@keyframes flick{50%{opacity:.88}}
+body.nocrt #crt{display:none}
+.hud{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);background:linear-gradient(rgba(3,11,22,.92),rgba(3,11,22,.6));border-bottom:3px solid #0d2c3a}
+.logo{font:16px var(--px);color:var(--gold);background:none;border:0;cursor:pointer;text-shadow:2px 2px 0 #7a3a10;padding:8px 4px;min-height:44px}
+.depth{margin:0 auto;font:15px var(--px);color:var(--cyan);text-shadow:0 0 8px rgba(63,224,255,.6);white-space:nowrap}
+.hb{font:13px var(--px);min-width:44px;min-height:44px;background:#0a2333;color:var(--pale);border:3px solid var(--line);cursor:pointer}
+.hb:hover{color:#fff;border-color:var(--cyan)}
+#app{position:relative;z-index:10;max-width:980px;margin:0 auto;padding:18px max(3vw,12px) 60px;min-height:calc(100vh - 70px)}
+.panel{background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #020810,8px 8px 0 rgba(0,0,0,.45);padding:clamp(16px,3vw,28px);margin:0 auto 18px;max-width:760px;animation:pin .25s steps(4)}
+@keyframes pin{from{transform:translateY(12px);opacity:0}}
+h1,h2,h3{font-family:var(--px);font-weight:400;line-height:1.35;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(20px,3.4vw,28px);color:var(--gold);text-shadow:3px 3px 0 #000}
+h2{font-size:15px;color:var(--cyan)}
+h3{font-size:12px;color:var(--mut);letter-spacing:.5px}
+p{margin:0 0 12px}
+.mut{color:var(--mut)}
+.btn{font:13px/1.4 var(--px);padding:14px 18px;min-height:48px;cursor:pointer;background:var(--gold);color:#241800;border:3px solid #020810;box-shadow:inset -4px -4px 0 #c99a10,inset 4px 4px 0 #fff2a8,0 5px 0 #020810;transition:transform .06s,filter .1s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn:active{transform:translateY(4px);box-shadow:inset -4px -4px 0 #c99a10,inset 4px 4px 0 #fff2a8,0 1px 0 #020810}
+.btn:focus-visible,.hb:focus-visible,.cell:focus-visible,.tile:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn.alt{background:var(--teal);color:#021612;box-shadow:inset -4px -4px 0 #17776f,inset 4px 4px 0 #9ff5ea,0 5px 0 #020810}
+.btn.dim{background:#123445;color:var(--pale);box-shadow:inset -4px -4px 0 #0a2030,inset 4px 4px 0 #2a5a70,0 5px 0 #020810}
+.btn.big{font-size:17px;padding:20px 26px}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:default;transform:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.menu-logo{text-align:center;margin:clamp(10px,4vh,40px) 0 18px}
+.menu-logo b{display:block;font:clamp(38px,9vw,78px)/1 var(--px);color:var(--gold);text-shadow:4px 4px 0 #b4521c,8px 8px 0 #020810;animation:bob 3s ease-in-out infinite}
+.menu-logo span{display:block;margin-top:16px;font-size:26px;color:#fff;text-shadow:2px 2px 0 #04101d,0 0 6px #04101d}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:6px;text-align:left;background:#071a28;border:3px solid var(--line);color:var(--ink);padding:14px;cursor:pointer;font:20px/1.15 var(--mono);box-shadow:0 5px 0 #020810;min-height:44px}
+.tile b{font:12px/1.5 var(--px);color:var(--cyan)}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}.tile:active{transform:translateY(3px);box-shadow:0 1px 0 #020810}
+.tile[disabled]{opacity:.5;cursor:default;transform:none}
+.qmeta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:12px var(--px);color:var(--mut);margin-bottom:14px}
+.qmeta .tag{color:var(--gold)}
+.qtext{font:clamp(18px,3.4vw,28px)/1.45 var(--px);color:#fff;text-shadow:3px 3px 0 #000;margin:10px 0 22px;min-height:2.9em;text-wrap:balance}
+.timer{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;height:16px;margin:0 0 6px}
+.timer i{background:var(--teal)}.timer i.off{background:#0d2735}.timer.low i{background:var(--coral)}
+.tlabel{display:flex;justify-content:space-between;font:12px var(--px);color:var(--mut);margin-bottom:16px}
+.ready{font:clamp(28px,6vw,46px) var(--px);color:var(--gold);text-align:center;margin:8px 0 18px;text-shadow:3px 3px 0 #000;animation:pop .3s steps(3)}
+@keyframes pop{from{transform:scale(1.6);opacity:0}}
+.ans{display:flex;gap:10px;flex-wrap:wrap}
+.ans input{flex:1 1 240px;font:30px var(--mono);padding:8px 14px;min-height:56px;background:#020a12;color:#fff;border:3px solid var(--line);caret-color:var(--gold);text-transform:none}
+.ans input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 12px rgba(63,224,255,.35)}
+.ans input:disabled{opacity:.5}
+.err{color:var(--coral);min-height:1.3em;margin:10px 0 0}
+.shake{animation:shake .3s steps(6)}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.check{font:13px var(--px);color:var(--cyan);margin:14px 0 0}
+.check i{display:inline-block;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.stamp{font:clamp(22px,5vw,40px)/1.2 var(--px);margin:6px 0 8px;animation:stamp .45s steps(5)}
+.stamp.glow{animation:stamp .45s steps(5),glow 1.2s ease-in-out infinite alternate}
+@keyframes stamp{from{transform:scale(2.2) rotate(-6deg);opacity:0}}
+@keyframes glow{to{text-shadow:0 0 18px currentColor,0 0 4px #fff}}
+.plus{font:clamp(26px,5vw,38px) var(--px);color:#fff;margin:6px 0}
+.said{font-size:26px;margin:4px 0}.said q{color:var(--gold)}
+.bars{display:grid;gap:5px;margin:8px 0 16px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 4em;gap:10px;align-items:center}
+.bar .f{position:relative;height:26px;background:#061722}
+.bar .f i{position:absolute;inset:0 auto 0 0;background:#185469}
+.bar.me .f i{background:var(--coral)}
+.bar .f span{position:relative;padding:0 8px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.bar em{font-style:normal;text-align:right;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.chips li{border:2px solid var(--line);padding:2px 10px;background:#061722}.chips li.m{border-color:var(--coral)}
+.chip{font:11px var(--px);padding:5px 7px;border:2px solid currentColor;white-space:nowrap}
+.res{display:grid;gap:6px;margin:12px 0 16px}
+.res>div{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto 3em;gap:10px;align-items:center;padding:6px 8px;background:#061722;border-left:5px solid var(--c,#333)}
+.res .n{font:11px var(--px);color:var(--mut)}.res .p{text-align:right;font:12px var(--px)}
+.score{font:clamp(34px,8vw,60px) var(--px);color:var(--gold);text-shadow:4px 4px 0 #000}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0 16px}
+.stats div{background:#061722;border:2px solid #0f3a4a;padding:10px}
+.stats b{display:block;font:15px var(--px);color:var(--gold);margin-bottom:6px}
+.stats span{color:var(--mut);font-size:19px}
+pre.share{font:20px/1.2 var(--mono);background:#020a12;border:2px dashed var(--line);padding:10px 12px;white-space:pre-wrap;margin:0 0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:8px 0 18px}
+.cal .dow{font:10px var(--px);color:var(--mut);text-align:center;padding:4px 0}
+.cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#061722;border:2px solid #0f3a4a;color:var(--ink);font:18px var(--mono);cursor:pointer;padding:0;min-height:40px}
+.cell small{font:10px var(--px);color:var(--c,var(--mut))}
+.cell.today{border-color:var(--gold)}.cell:disabled{opacity:.3;cursor:default}.cell.empty{visibility:hidden}
+.cell:not(:disabled):hover{border-color:var(--cyan)}
+.lvls{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0 16px}
+.stars{color:var(--gold);letter-spacing:2px;font-size:22px}
+.comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+.comp{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:#061722;border:3px solid #0f3a4a;padding:12px 8px;color:var(--ink);font:18px/1.1 var(--mono);cursor:pointer;min-height:44px}
+.comp b{font:11px/1.4 var(--px);color:var(--cyan)}.comp.sel{border-color:var(--gold)}.comp.lock{opacity:.55;cursor:default}
+.comp.lock canvas{filter:brightness(0) opacity(.6)}
+canvas.sp{image-rendering:pixelated}
+.tbars{display:grid;gap:5px;margin:8px 0 14px}
+.tbars div{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:8px;align-items:center}
+.tbars i{display:block;height:14px;background:var(--c)}
+.hist{display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:2px solid var(--line);margin:8px 0 4px}
+.hist i{flex:1;background:var(--teal);min-height:2px}
+table{width:100%;border-collapse:collapse;font-size:21px;margin:6px 0 14px}
+td,th{padding:6px;border-bottom:2px solid #0f3a4a;text-align:left}
+th{font:10px var(--px);color:var(--mut)}td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:#08202e}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid #0f3a4a;flex-wrap:wrap}
+.opt input[type=range]{width:180px;accent-color:var(--gold)}
+.opt input[type=text],.opt input[type=password],.slot input{font:24px var(--mono);background:#020a12;color:#fff;border:3px solid var(--line);padding:6px 10px;min-height:44px}
+.slot{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
+.slot span{font:13px var(--px);color:var(--mut)}
+.urchin{display:block;margin:6px auto 10px;width:min(260px,60vw);height:auto;image-rendering:pixelated}
+.holder{font:clamp(20px,4.5vw,32px) var(--px);color:var(--gold);text-align:center;margin:4px 0 12px}
+.lives{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:10px 0;font-size:22px}
+.lives .out{text-decoration:line-through;opacity:.5}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--gold);color:#241800;font:12px var(--px);padding:12px 16px;border:3px solid #020810;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.show{opacity:1}
+.flash{position:fixed;inset:0;z-index:40;pointer-events:none;background:#fff6c0;opacity:0}
+.flash.go{animation:fl .7s ease-out}
+@keyframes fl{0%{opacity:.7}100%{opacity:0}}
+body.calm *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.panel,.stamp,.ready,.menu-logo b,#crt{animation:none}}
+@media(max-width:600px){html,body{font-size:20px}.hud{gap:6px}.logo{font-size:12px}.depth{font-size:12px}.res>div{grid-template-columns:1.8em minmax(0,1fr) 3em}.res .chip{grid-column:2;justify-self:start}.res>div>.p{grid-row:1;grid-column:3}.tbars div{grid-template-columns:7em minmax(0,1fr) 2.5em}}
+</style>
 </head>
 <body>
-<div class="pinbar">
-  <form id="pinForm" autocomplete="off">
-    <label for="pin">Enter the PIN</label>
-    <input id="pin" type="password" inputmode="numeric" placeholder="PIN" required>
-    <button type="submit">Unlock</button>
-    <span id="pinMsg" class="pinmsg"></span>
-  </form>
-  <div id="pinOpen" hidden>
-    <span>Editing unlocked</span>
-    <button id="lock" class="ghost">Lock</button>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="crt"></div><div class="flash" id="flash"></div>
+<header class="hud"><button class="logo" id="home" aria-label="Main menu">FATHOM</button><div class="depth" id="depth">▼ 0 m</div><button class="hb" id="snd" aria-label="Sound on or off">♪</button><button class="hb" id="opt" aria-label="Options">≡</button></header>
+<main id="app" aria-live="polite"><div class="panel"><h1>Fathom</h1><p>Loading the ocean…</p></div></main>
+<div class="toast" id="toast"></div>
+<script src="/shim.js"></script>
+<script>
+{
+// ===== data
+const PACKS={W:'Language',M:'Movies & TV',S:'Sports',G:'Geography',F:'Food & drink',A:'Animals',N:'Science & nature',E:'Everyday things',R:'Music & art'};
+const BANK=[
+["F","Name a fruit","apple:22,banana:16,strawberry:9,orange:8,mango:7,grape:5,watermelon:5,pineapple:4,blueberry:3,peach:3,cherry:3,kiwi:2,pear:2,lemon:1.5,dragon fruit:1"],
+["N","Name a planet or moon","earth:18,mars:17,jupiter:14,saturn:11,the moon|moon:9,venus:5,neptune:5,pluto:5,mercury:4,uranus:4,europa:2,titan:2"],
+["F","Name a breakfast food","pancakes:20,eggs:18,bacon:12,waffles:9,cereal:8,toast:7,oatmeal:5,french toast:5,bagel:4,yogurt:3,sausage:3,hash browns:2"],
+["A","Name an animal with stripes","zebra:45,tiger:30,skunk:5,bee:4,raccoon:3,lemur:2,okapi:1.5,chipmunk:1.5,clownfish:1"],
+["E","Name a board game","monopoly:30,chess:15,scrabble:8,clue|cluedo:7,catan:6,checkers:5,risk:4,sorry:4,candy land:3,trouble:2,battleship:2,the game of life|life:2"],
+["E","Name something in a kitchen","fridge|refrigerator:18,stove:12,oven:10,sink:8,microwave:8,spoon:5,knife:5,fork:4,toaster:4,table:3,pan:3,blender:2"],
+["R","Name a color","blue:24,red:20,green:12,purple:9,yellow:7,pink:6,orange:5,black:4,teal:2,white:2"],
+["M","Name a superhero","spider-man|spiderman:22,batman:20,superman:15,iron man:10,wonder woman:6,hulk:4,captain america:4,thor:3,black panther:2,the flash|flash:2,deadpool:2"],
+["A","Name a dog breed","golden retriever:18,labrador|lab:15,german shepherd:9,poodle:8,husky:7,chihuahua:5,bulldog:5,pug:4,corgi:4,beagle:4,dachshund:3,dalmatian:2"],
+["F","Name a vegetable","carrot:30,broccoli:20,potato:6,lettuce:5,spinach:5,cucumber:4,celery:4,peas:3,corn:3,tomato:3,onion:2,kale:1.5"],
+["S","Name a sport","soccer|football:25,basketball:22,baseball:9,tennis:8,hockey:6,volleyball:4,golf:4,cricket:3,swimming:3,rugby:2,badminton:1.5"],
+["R","Name a musical instrument","piano:30,guitar:28,violin:12,drums:9,flute:5,trumpet:4,saxophone|sax:3,cello:2,ukulele:1.5,harp:1.5,clarinet:1.5"],
+["E","Name something you find at the beach","sand:30,seashells|shells:14,water:8,umbrella:6,towel:6,crab:5,waves:4,sunscreen:3,sandcastle:2,seagull:2,lifeguard:1.5"],
+["F","Name a pizza topping","pepperoni:45,mushrooms:10,pineapple:7,sausage:6,cheese:6,olives:5,onions:3,peppers:3,bacon:2,ham:2,anchovies:1.5,jalapenos:1"],
+["G","Name a country in Europe","france:22,germany:15,italy:13,spain:10,england|uk|united kingdom:8,portugal:4,greece:3,poland:3,netherlands|holland:3,ireland:2,sweden:2,switzerland:2,norway:2"],
+["A","Name an ocean animal","shark:25,whale:18,dolphin:15,octopus:8,jellyfish:6,fish:4,sea turtle|turtle:4,starfish:3,crab:2,seal:2,squid:2,stingray:1.5"],
+["A","Name a bird","eagle:18,robin:10,crow:8,penguin:7,parrot:6,blue jay:5,owl:5,cardinal:5,pigeon:4,flamingo:3,hummingbird:3,sparrow:3,ostrich:2"],
+["M","Name a Disney movie","frozen:20,the lion king:15,moana:7,aladdin:7,tangled:6,encanto:5,cinderella:4,beauty and the beast:4,the little mermaid:4,toy story:3,mulan:3"],
+["E","Name something that's cold","ice:35,snow:18,ice cream:10,freezer:6,fridge:4,winter:4,antarctica:2,popsicle:2,ice cube:2,igloo:1.5"],
+["E","Name a job","doctor:22,teacher:18,nurse:7,firefighter:6,police officer|cop:5,lawyer:5,chef:4,engineer:4,astronaut:2,cashier:2,plumber:2"],
+["E","Name a holiday","christmas:50,halloween:15,thanksgiving:10,easter:6,new year's|new year|new years eve:4,valentine's day|valentines:3,fourth of july|independence day:2,hanukkah:2,diwali:1.5"],
+["F","Name a candy","snickers:14,skittles:10,kit kat:9,m&m's|m and m:9,reese's:8,twix:5,starburst:4,hershey's:3,gummy bears:3,lollipop:2,jolly rancher:2,sour patch kids:2"],
+["W","Name a shape","circle:30,square:20,triangle:20,rectangle:6,hexagon:5,star:4,octagon:3,pentagon:3,heart:2,oval:2,rhombus:1,trapezoid:1"],
+["E","Name something with wheels","car:50,bike|bicycle:15,bus:5,skateboard:4,truck:4,train:3,wagon:2,motorcycle:2,stroller:1.5,shopping cart:1.5,wheelchair:1"],
+["N","Name a body part","hand:15,arm:12,head:12,eye:9,leg:8,foot:6,nose:6,heart:5,finger:4,elbow:2,knee:2,ear:2"],
+["G","Name a US city","new york|nyc|new york city:30,los angeles|la:14,chicago:10,miami:5,san francisco:5,seattle:4,boston:4,las vegas:3,houston:3,dallas:2,denver:2,atlanta:2"],
+["F","Name a fast food chain","mcdonald's|mcdonalds:40,burger king:10,taco bell:8,wendy's:7,chick-fil-a:7,kfc:5,subway:5,in-n-out:3,popeyes:2,five guys:2,sonic:1.5"],
+["A","Name something with a tail","dog:30,cat:25,monkey:6,mouse|rat:5,horse:5,lizard:3,kite:3,comet:2,fish:2,squirrel:2,airplane|plane:1.5"],
+["A","Name an insect","bee:20,ant:18,butterfly:12,ladybug:9,fly:7,mosquito:6,grasshopper:4,beetle:4,dragonfly:3,cockroach:3,cricket:2,moth:2"],
+["N","Name a flower","rose:45,tulip:10,sunflower:9,daisy:8,lily:6,orchid:4,daffodil:3,dandelion:2,lavender:2,poppy:1.5,carnation:1.5"],
+["N","Name a type of weather","rain:30,snow:18,sunny|sun:15,thunderstorm|storm:8,tornado:6,hail:4,cloudy:4,wind|windy:3,fog:2,hurricane:2,sleet:1.5"],
+["F","Name a dessert","cake:22,ice cream:20,cookies:9,brownies:8,pie:8,cheesecake:6,cupcake:4,donut|doughnut:3,pudding:2,tiramisu:2,creme brulee:1"],
+["E","Name something you can fold","paper:30,clothes|laundry:18,towel:8,blanket:5,napkin:4,map:3,chair:3,shirt:3,origami:2,arms:2,table:1.5,phone:1"],
+["M","Name a cartoon character","mickey mouse|mickey:18,spongebob:18,bugs bunny:8,scooby-doo:5,homer simpson|homer:4,pikachu:4,patrick star|patrick:3,garfield:2,shrek:2,dora:2,peppa pig:2"],
+["A","Name a reptile","snake:35,lizard:18,turtle:14,crocodile:8,alligator:7,gecko:4,iguana:3,chameleon:3,komodo dragon:2,tortoise:2"],
+["E","Name something round","ball:35,circle:8,sun:6,earth|globe:6,orange:5,clock:4,wheel:4,coin:3,moon:3,pizza:2,plate:2,donut:1.5"],
+["E","Name a school subject","math|maths:40,science:18,english:12,history:10,art:6,music:3,gym|pe:3,geography:2,chemistry:2,biology:2"],
+["N","Name a type of tree","oak:30,pine:20,maple:15,palm:7,birch:5,willow:4,apple:3,cherry:2,redwood:2,christmas tree:2,spruce:1.5,sequoia:1"],
+["F","Name a drink","water:30,coffee:13,soda|coke|pop:9,juice|orange juice:8,tea:8,milk:6,lemonade:4,beer:3,wine:2,smoothie:1.5,hot chocolate:1.5"],
+["E","Name something that buzzes","bee:55,phone:8,fly:6,alarm clock|alarm:4,mosquito:4,doorbell:3,wasp:3,fridge:1.5,razor:1.5,lights:1"],
+["R","Name a famous painter","picasso:25,van gogh:25,da vinci|leonardo da vinci|leonardo:15,monet:8,michelangelo:6,frida kahlo|frida:4,dali:3,rembrandt:3,warhol|andy warhol:2,bob ross:2"],
+["A","Name a farm animal","cow:40,pig:20,chicken:15,horse:8,sheep:6,goat:4,duck:3,donkey:1.5,llama:1"],
+["F","Name a cheese","cheddar:30,mozzarella:15,swiss:8,parmesan:8,brie:6,gouda:5,feta:4,american:4,blue cheese:3,pepper jack:2,camembert:1.5"],
+["F","Name a spice or herb","cinnamon:15,pepper|black pepper:12,salt:8,basil:8,oregano:6,paprika:6,cumin:5,garlic:5,ginger:4,thyme:3,rosemary:3,turmeric:3"],
+["F","Name a type of pasta","spaghetti:35,penne:15,macaroni:10,fettuccine:7,lasagna:6,ravioli:5,linguine:4,rigatoni:3,farfalle|bow tie:3,rotini:2,tortellini:2"],
+["F","Name a nut","peanut:30,almond:22,cashew:12,walnut:10,pecan:7,pistachio:7,hazelnut:4,macadamia:3,brazil nut:2,chestnut:1.5"],
+["F","Name a sandwich","peanut butter and jelly|pbj:20,grilled cheese:15,blt:12,ham:8,turkey:6,club:5,reuben:4,tuna:4,cuban:2,banh mi:1.5"],
+["F","Name a citrus fruit","orange:40,lemon:25,lime:15,grapefruit:10,tangerine:4,clementine:3,mandarin:2,kumquat:0.6,yuzu:0.5,pomelo:0.4"],
+["F","Name a food that's yellow","banana:35,lemon:15,corn:12,cheese:6,mustard:5,pineapple:4,egg yolk:3,butter:3,squash:2,mango:2"],
+["F","Name a soup","chicken noodle:30,tomato:20,minestrone:6,clam chowder:6,french onion:6,ramen:4,pho:4,broccoli cheddar:3,gazpacho:2,lentil:2"],
+["F","Name a breakfast cereal","cheerios:20,frosted flakes:12,lucky charms:10,cinnamon toast crunch:9,froot loops:8,corn flakes:7,rice krispies:5,cap'n crunch:4,special k:3,raisin bran:3"],
+["A","Name a big cat","lion:35,tiger:30,cheetah:10,leopard:10,jaguar:7,panther:4,cougar|puma|mountain lion:3,snow leopard:2,lynx:1,ocelot:0.5"],
+["A","Name an animal that lives in Australia","kangaroo:50,koala:25,platypus:5,emu:4,wombat:4,dingo:3,tasmanian devil:2,crocodile:2,echidna:1,quokka:1"],
+["A","Name a nocturnal animal","owl:45,bat:25,raccoon:8,possum|opossum:4,fox:3,hedgehog:2,moth:2,skunk:2,cat:2,aye-aye:0.3"],
+["A","Name an animal that hibernates","bear:65,bat:6,groundhog:6,squirrel:4,hedgehog:4,chipmunk:3,frog:2,turtle:2,snake:2,dormouse:1"],
+["A","Name a primate","monkey:25,gorilla:22,chimpanzee|chimp:18,orangutan:8,human:6,baboon:6,lemur:4,gibbon:2,bonobo:2,mandrill:1,tarsier:0.5"],
+["A","Name a dinosaur","t-rex|tyrannosaurus rex|tyrannosaurus:35,triceratops:18,velociraptor|raptor:10,stegosaurus:10,brachiosaurus:7,pterodactyl:5,spinosaurus:3,ankylosaurus:3,diplodocus:3,allosaurus:1.5"],
+["A","Name a sea creature with tentacles","octopus:55,squid:25,jellyfish:15,cuttlefish:2,sea anemone|anemone:1.5,nautilus:0.8"],
+["A","Name a cat breed","siamese:20,persian:18,maine coon:15,sphynx:10,bengal:8,ragdoll:6,tabby:4,british shorthair:4,russian blue:3,scottish fold:3"],
+["A","Name an animal that starts with B","bear:30,bee:10,bird:8,bat:8,buffalo:6,butterfly:6,beaver:5,baboon:4,bison:3,badger:3,bunny:2"],
+["G","Name a country in Africa","egypt:20,nigeria:12,south africa:12,kenya:10,ethiopia:6,morocco:6,ghana:5,madagascar:3,somalia:3,congo:3,uganda:2,tanzania:2"],
+["G","Name a country in Asia","china:28,japan:22,india:15,south korea|korea:8,thailand:6,vietnam:5,philippines:4,indonesia:3,pakistan:2,mongolia:1.5,nepal:1.5"],
+["G","Name a capital city","paris:22,london:18,washington dc|washington:10,tokyo:8,rome:6,berlin:5,madrid:4,beijing:3,moscow:2,ottawa:2,canberra:1.5"],
+["G","Name a river","nile:30,amazon:25,mississippi:20,thames:5,danube:3,ganges:3,yangtze:3,rhine:2,colorado:2,seine:1.5,hudson:1"],
+["G","Name a mountain","mount everest|everest:55,kilimanjaro:10,mount fuji|fuji:8,k2:5,matterhorn:4,mount rushmore|rushmore:3,denali:2,mont blanc:2,mount rainier:1.5,olympus:1"],
+["G","Name a US state","california:20,texas:15,new york:10,florida:9,alaska:5,hawaii:4,ohio:3,washington:3,colorado:3,georgia:2,wyoming:1,vermont:1"],
+["G","Name an island","hawaii:20,madagascar:10,greenland:7,iceland:7,jamaica:6,japan:5,australia:4,bali:4,cuba:4,ireland:3,sicily:2,tasmania:1.5"],
+["G","Name a famous landmark","eiffel tower:35,statue of liberty:15,great wall of china|great wall:12,taj mahal:7,big ben:6,colosseum:5,pyramids:5,golden gate bridge:3,stonehenge:2,machu picchu:2,christ the redeemer:1.5"],
+["G","Name a desert","sahara:65,gobi:12,mojave:6,atacama:4,kalahari:3,antarctica:3,arabian:2,sonoran:2,death valley:1.5"],
+["G","Name a country in South America","brazil:40,argentina:20,peru:9,chile:8,colombia:8,venezuela:4,ecuador:3,bolivia:3,uruguay:2,paraguay:1.5,guyana:0.5,suriname:0.4"],
+["M","Name a Pixar movie","toy story:35,finding nemo:15,cars:8,up:8,monsters inc:7,inside out:6,coco:5,the incredibles|incredibles:5,wall-e:4,ratatouille:3,soul:1.5,luca:1"],
+["M","Name a TV sitcom","friends:35,the office|office:25,seinfeld:6,the big bang theory|big bang theory:6,how i met your mother:5,brooklyn nine-nine|brooklyn 99:4,parks and recreation|parks and rec:4,modern family:3,arrested development:1.5,frasier:1.5"],
+["M","Name a Harry Potter character","harry potter|harry:25,hermione:20,ron weasley|ron:12,dumbledore:12,snape:10,voldemort:6,hagrid:5,draco malfoy|draco|malfoy:3,dobby:2,neville:1.5,luna:1.5"],
+["M","Name a movie villain","darth vader|vader:25,the joker|joker:20,voldemort:8,thanos:8,hannibal lecter:4,scar:4,ursula:2,maleficent:2,the wicked witch|wicked witch:2,hans gruber:1"],
+["M","Name a Star Wars character","luke skywalker|luke:22,darth vader:22,han solo|han:12,yoda:12,princess leia|leia:8,chewbacca|chewie:6,r2-d2:4,obi-wan kenobi|obi-wan:4,c-3po:2,grogu|baby yoda:2,boba fett:1.5"],
+["M","Name a reality TV show","survivor:20,the bachelor|bachelor:14,big brother:10,love island:8,keeping up with the kardashians|kardashians:7,american idol:6,the voice:5,jersey shore:3,the amazing race:3,shark tank:3"],
+["M","Name a famous actor","tom hanks:15,leonardo dicaprio:12,brad pitt:10,tom cruise:10,will smith:6,denzel washington:5,johnny depp:5,morgan freeman:4,keanu reeves:3,meryl streep:3"],
+["M","Name an animated movie not by Disney or Pixar","shrek:40,spirited away:8,despicable me:8,kung fu panda:7,how to train your dragon:6,ice age:5,madagascar:4,the lego movie:3,into the spider-verse|spider-verse:3,my neighbor totoro|totoro:2"],
+["S","Name an Olympic sport","swimming:18,gymnastics:15,track|running|athletics:12,diving:5,figure skating:5,fencing:4,archery:4,boxing:3,curling:2,bobsled:2,equestrian:1,modern pentathlon:0.3"],
+["S","Name a famous athlete","michael jordan|jordan:25,lebron james|lebron:15,cristiano ronaldo|ronaldo:10,lionel messi|messi:10,serena williams:5,usain bolt:5,tom brady:5,michael phelps:4,simone biles:3,muhammad ali:3,wayne gretzky:2"],
+["S","Name something used in a sport","ball:45,bat:10,racket:6,net:6,helmet:5,glove:4,goal:3,puck:3,stick:3,club:2,shuttlecock:1"],
+["S","Name an NBA team","lakers:30,bulls:15,celtics:12,warriors:10,heat:6,knicks:5,cavaliers|cavs:3,spurs:3,nets:2,bucks:2,raptors:2,grizzlies:1"],
+["S","Name a martial art","karate:40,kung fu:15,taekwondo:12,judo:10,jiu-jitsu|jiu jitsu|bjj:7,boxing:4,muay thai:3,aikido:2,krav maga:2,capoeira:1"],
+["S","Name a winter sport","skiing:40,snowboarding:18,ice skating|figure skating:12,hockey:12,sledding:4,curling:4,bobsled:3,luge:1.5,biathlon:1,skeleton:0.5"],
+["W","Name a word that rhymes with cat","hat:30,bat:20,mat:10,rat:10,sat:6,fat:5,pat:4,that:4,flat:3,chat:2,acrobat:0.8,habitat:0.3"],
+["W","Name a synonym for happy","joyful:25,glad:18,cheerful:12,content:8,excited:6,elated:5,ecstatic:5,delighted:5,jolly:3,merry:2,euphoric:1.5,jubilant:1"],
+["W","Name a palindrome","racecar:40,mom:12,level:10,kayak:8,dad:6,noon:5,radar:5,madam:3,civic:3,wow:2,rotator:1,tattarrattat:0.2"],
+["W","Name a word with a double O","book:15,moon:15,food:10,good:8,school:7,cool:6,door:5,boot:5,zoo:5,room:4,balloon:2,shampoo:1"],
+["W","Name a compound word","sunflower:15,butterfly:12,football:8,rainbow:7,cupcake:6,firefly:4,toothbrush:4,doghouse:3,popcorn:3,snowman:3,basketball:3"],
+["W","Name a word that starts with Z","zebra:45,zoo:20,zero:10,zipper:6,zombie:5,zone:3,zip:3,zucchini:2,zest:1.5,zephyr:0.5,ziggurat:0.3"],
+["W","Name a word meaning very big","huge:25,large:18,giant:15,enormous:10,massive:10,gigantic:6,colossal:3,immense:3,mammoth:2,humongous:2,gargantuan:1,titanic:1"],
+["W","Name a word that imitates a sound","boom:20,bang:15,buzz:10,pop:8,crash:6,splash:5,meow:5,woof:4,sizzle:3,zap:2,thud:2"],
+["N","Name an element on the periodic table","oxygen:22,hydrogen:18,carbon:12,gold:8,helium:7,iron:6,nitrogen:5,sodium:4,silver:3,neon:2,uranium:2,bismuth:0.5"],
+["N","Name a gemstone","diamond:40,ruby:15,emerald:12,sapphire:10,amethyst:6,opal:4,topaz:3,pearl:2,jade:2,garnet:2,tanzanite:0.5"],
+["N","Name a constellation","big dipper:25,orion:25,ursa major:10,little dipper:6,cassiopeia:6,scorpius|scorpio:3,leo:3,gemini:2,draco:1.5,andromeda:1.5"],
+["N","Name something in space","star:20,planet:15,moon:12,sun:10,black hole:8,asteroid:6,comet:5,galaxy:5,satellite:3,nebula:2,astronaut:2"],
+["N","Name a bone in the body","femur:20,skull:18,rib:12,spine:8,tibia:6,humerus:5,pelvis:4,fibula:3,radius:3,ulna:3,clavicle|collarbone:3,patella|kneecap:1"],
+["N","Name a type of rock","granite:20,limestone:12,marble:8,sandstone:7,obsidian:6,basalt:5,quartz:4,slate:4,igneous:3,pumice:3,shale:2"],
+["N","Name an organ in the human body","heart:40,brain:18,lungs:10,liver:8,stomach:6,kidney:6,skin:4,intestine:2,pancreas:2,spleen:1.5,appendix:1"],
+["E","Name something in a bathroom","toilet:35,sink:12,shower:10,toothbrush:8,bathtub|tub:6,mirror:6,towel:5,soap:4,toilet paper:3,plunger:1.5"],
+["E","Name something you pack for a trip","suitcase:20,clothes:15,passport:10,phone:8,toothbrush:6,camera:5,money:4,snacks:3,charger:3,sunglasses:2"],
+["E","Name something in an office","computer:25,desk:20,chair:10,stapler:8,printer:7,pen:6,paper:4,phone:3,copier:2,water cooler:1.5"],
+["E","Name something you plug in","phone charger|phone:25,tv:12,lamp:10,computer|laptop:10,toaster:5,microwave:5,fridge:4,hair dryer:4,vacuum:3,kettle:2"],
+["E","Name something that has keys","piano:30,keyboard:28,computer:10,car:6,typewriter:4,lock:3,door:3,accordion:1,map:1,janitor:0.5"],
+["E","Name something people collect","stamps:28,coins:25,trading cards|cards|baseball cards:12,rocks:5,shells:4,comic books|comics:4,dolls:3,records|vinyl:3,sneakers:2,magnets:1.5"],
+["E","Name something with a screen","phone:30,tv:25,computer:15,laptop:8,tablet|ipad:6,smartwatch|watch:4,microwave:2,atm:1.5,car:1.5"],
+["A","Name something that has a shell","turtle:35,egg:15,snail:15,crab:10,clam:5,oyster:4,nut:4,lobster:3,armadillo:2,taco:1"],
+["R","Name a famous band","the beatles|beatles:35,queen:10,the rolling stones|rolling stones:6,nirvana:4,coldplay:4,led zeppelin:4,abba:3,one direction:3,metallica:3,ac/dc:2,pink floyd:2"],
+["R","Name a music genre","rock:25,pop:22,hip hop|rap:15,jazz:10,country:8,classical:6,r&b:3,metal:3,blues:3,reggae:2,ska:0.5"],
+["R","Name a Beatles song","hey jude:22,let it be:20,yesterday:12,yellow submarine:8,here comes the sun:8,help:5,come together:4,all you need is love:4,penny lane:2,eleanor rigby:2"],
+["R","Name a dance style","ballet:30,hip hop:15,salsa:10,tap:7,tango:6,waltz:6,jazz:4,swing:3,breakdance:3,ballroom:3,flamenco:2,polka:1"],
+["R","Name a woodwind instrument","flute:40,clarinet:25,saxophone:15,oboe:8,bassoon:5,recorder:4,piccolo:2,bagpipes:1,english horn:0.5"],
+["R","Name a Shakespeare play","romeo and juliet:45,hamlet:20,macbeth:15,a midsummer night's dream|midsummer:6,othello:4,king lear:3,the tempest:2,julius caesar:2,twelfth night:1,much ado about nothing:1"],
+["W","Name a word that rhymes with blue","new:15,true:15,shoe:12,you:10,two:8,glue:8,flu:5,zoo:5,clue:4,crew:3,kangaroo:1,barbecue:1"],
+["W","Name a word whose only vowel is Y","sky:25,my:15,fly:12,try:10,gym:8,cry:6,dry:5,why:5,shy:4,myth:3,rhythm:3,crypt:1,lynx:1"],
+["W","Name a word with a silent K","knife:30,knee:18,know:15,knight:10,knock:8,knot:5,knit:4,knuckle:3,knack:1,knapsack:1"],
+["W","Name an animal sound","moo:20,woof|bark:18,meow:15,oink:8,quack:6,baa:5,neigh:5,roar:5,hiss:3,ribbit:3,cluck:2,hoot:2"],
+["W","Name a word ending in -ology","biology:35,psychology:15,technology:10,geology:8,zoology:6,sociology:5,astrology:4,archaeology:3,theology:2,mythology:2,etymology:1,ichthyology:0.5"],
+["S","Name a soccer club","real madrid:20,barcelona:18,manchester united:15,liverpool:8,chelsea:6,arsenal:6,bayern munich:5,juventus:4,paris saint-germain|psg:3,ac milan:2,inter miami:2"],
+["S","Name a position in a team sport","goalkeeper|goalie:25,quarterback:15,pitcher:10,striker:8,point guard:6,catcher:5,center:5,defender:4,shortstop:3,midfielder:3,libero:1"],
+["S","Name something a referee does","blow the whistle|whistle:35,give a red card|red card:15,yellow card:10,call a foul|foul:12,penalty:8,timeout:4,coin toss|flip a coin:3,offside:3"],
+["S","Name a sport played with a racket","tennis:55,badminton:20,table tennis|ping pong:10,squash:8,pickleball:4,racquetball:2,padel:1"],
+["S","Name a golf term","birdie:20,hole in one:15,par:15,eagle:8,putt:8,tee:6,bogey:6,fore:5,caddie:3,albatross:1,mulligan:1"],
+["S","Name a famous sports stadium","wembley:15,yankee stadium:12,madison square garden:10,fenway park:8,camp nou:8,old trafford:6,santiago bernabeu|bernabeu:3,lambeau field:4,wrigley field:4,maracana:2"],
+["S","Name something you'd see at a baseball game","hot dog:25,bat:15,ball:12,glove|mitt:8,pitcher:5,peanuts:5,scoreboard:4,umpire:4,mascot:3,seventh inning stretch:1"],
+["G","Name a body of water","pacific ocean|pacific:30,atlantic ocean|atlantic:20,mediterranean sea|mediterranean:6,indian ocean:5,lake michigan:4,gulf of mexico:4,dead sea:4,red sea:3,lake superior:3,caspian sea:2,baltic sea:1"],
+["G","Name a country with a red and white flag","canada:30,japan:20,switzerland:12,poland:8,denmark:6,austria:5,turkey:4,indonesia:3,peru:3,singapore:2,monaco:1,latvia:0.5"],
+["M","Name a horror movie","the shining:12,it:12,halloween:10,scream:10,the exorcist:8,get out:6,saw:6,the conjuring:5,a nightmare on elm street:4,psycho:4,hereditary:2"],
+["M","Name a movie with a number in the title","101 dalmatians:12,ocean's eleven|oceans 11:10,300:10,21 jump street:6,2001 a space odyssey:6,12 angry men:5,se7en|seven:4,the sixth sense:4,apollo 13:4,the hateful eight:3"],
+["M","Name a James Bond actor","sean connery:35,daniel craig:30,pierce brosnan:15,roger moore:10,timothy dalton:5,george lazenby:2"],
+["M","Name a movie set in space","star wars:25,interstellar:15,gravity:10,alien:8,the martian:8,2001 a space odyssey:6,apollo 13:6,guardians of the galaxy:3,wall-e:3,dune:2"]
+];
+const PER=7,READ=3000,ANSW=25000,K=6,START=new Date(2026,11,1);
+const norm=s=>{let t=String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim().replace(/^(the|a|an) /,'');
+  return t.split(' ').map(w=>w.length>3&&/ies$/.test(w)?w.slice(0,-3)+'y':w.length>3&&/[^s]s$/.test(w)?w.slice(0,-1):w).join('')};
+const Q=BANK.map(([g,p,list])=>{const base={},label={},alias={};list.split(',').forEach(e=>{const[n,v]=e.split(':');const ns=n.split('|');const k=norm(ns[0]);base[k]=+v;label[k]=ns[0];ns.forEach(x=>alias[norm(x)]=k)});return{g,p,base,label,alias}});
+const CQ={},BIDX={};Q.forEach((q,i)=>BIDX[q.p.toLowerCase()]=i);
+const qOf=r=>typeof r==='number'&&Q[r]?Q[r]:(CQ[r]||(CQ[r]={g:'C',p:String(r),base:{},label:{},alias:{}}));
+const resolve=t=>BIDX[String(t).trim().toLowerCase()]??String(t).trim().slice(0,120);
+const canon=(q,s)=>{const k=norm(s);return q.alias[k]||k};
+const now0=new Date(),today0=new Date(now0.getFullYear(),now0.getMonth(),now0.getDate());
+const dayNo=Math.round((today0-START)/864e5)+1;
+const dateOf=n=>new Date(START.getFullYear(),START.getMonth(),START.getDate()+n-1);
+const dayOfDate=dt=>Math.round((new Date(dt.getFullYear(),dt.getMonth(),dt.getDate())-START)/864e5)+1;
+const perm=(()=>{const a=Q.map((_,i)=>i);let s=20261208;for(let i=a.length-1;i>0;i--){s=(s*1103515245+12345)%2147483648;const j=s%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a})();
+const dayQs=n=>Array.from({length:PER},(_,i)=>perm[(((n-1)*PER+i)%perm.length+perm.length)%perm.length]);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const T=[
+ {n:'Miss',pts:0,c:'#5b7482',sq:'⬛',d:'No answer went in.'},
+ {n:'Sardine',pts:10,c:'#bfe3e8',sq:'⬜',d:'Lots of people said this.'},
+ {n:'Sneaky',pts:15,c:'#e0ad6e',sq:'🟫',d:'Correct, on a technicality.'},
+ {n:'School',pts:30,c:'#4fe0b0',sq:'🟩',d:'A popular pick.'},
+ {n:'Rare find',pts:60,c:'#3fc8ff',sq:'🟦',d:'Fewer people thought of this.'},
+ {n:'Deep gem',pts:85,c:'#ff8a5c',sq:'🟧',d:'Very few people would say this.'},
+ {n:'One in a Fathom',pts:100,c:'#ffd84d',sq:'🟨',d:'Almost nobody thinks of this, and it’s a great pick.'}];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=p=>p>=10?Math.round(p)+'%':p>=0.1?p.toFixed(1)+'%':'<0.1%';
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmtM=m=>Math.round(m).toLocaleString()+' m';
+const dstr=n=>dateOf(n).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+
+// ===== companions (original pixel sprites)
+const SPR={
+ pip:{n:'Pip',kind:'seahorse',pal:{y:'#ffd84d',o:'#ff8a5c',k:'#071420'},r:["....yyy.....","...yykyy....","..oyyyy.....","....yyo.....","...yyyy.....","...yyyyo....","....yyyy....",".....yyo....","...y.yy.....","....yy......"],req:'Always with you',ok:()=>true},
+ moss:{n:'Moss',kind:'sea turtle',pal:{g:'#7fe0b0',d:'#2f8f6f',k:'#071420'},r:["............","....dddd....","...dgdgdd...","..ddgdgdgd..",".gddddddddgg","gkgddddddgg.",".gg.g..g.g..","............","............","............"],req:'Finish 3 dives',ok:s=>s.dives>=3},
+ inky:{n:'Inky',kind:'octopus',pal:{p:'#b48cff',l:'#e2d2ff',k:'#071420'},r:["....pppp....","...pppppp...","..pplpplpp..","..ppkppkpp..","..pppppppp..","...pppppp...","..p.p.pp.p..",".p.p..p..p.p",".p..p.p.p..p","............"],req:'Reach 3,000 m in one dive',ok:s=>s.best>=300},
+ glim:{n:'Glim',kind:'jellyfish',pal:{c:'#3fe0ff',w:'#e6fbff'},r:["...cccccc...","..cwccccwc..",".cccccccccc.",".cccccccccc.","..c.c..c.c..","..c.c..c.c..",".c..c..c..c.",".c...c.c..c.","..c..c..c...","............"],req:'Find 5 Deep gem or better answers',ok:s=>s.tiers[5]+s.tiers[6]>=5},
+ bramble:{n:'Bramble',kind:'sea urchin',pal:{m:'#c38cff',k:'#071420'},r:["..m..m..m...","...mmmmm....",".mmmmmmmmm..","..mmkmkmm...","mmmmmmmmmmm.","..mmmmmmm...",".mmmmmmmmm..","...mmmmm....","..m..m..m...","............"],req:'3-day daily streak',ok:s=>s.bestStreak>=3},
+ lumen:{n:'Lumen',kind:'anglerfish',pal:{y:'#ffd84d',n:'#2a6c86',w:'#ffffff',k:'#071420'},r:["......y.....",".....y......","...nnn......",".nnnnnn..n..","nnknnnnn.nn.","nwwwnnnnnnn.","nnnnnnnn.nn.",".nnnnnn..n..","............","............"],req:'Find a One in a Fathom',ok:s=>s.tiers[6]>=1},
+ tusk:{n:'Tusk',kind:'narwhal',pal:{s:'#9cc3c9',w:'#ffffff',k:'#071420'},r:["............","wwww........","....ssss....","...ssssss.s.","..ssksssssss","..sssssssss.","...sssssss..","............","............","............"],req:'7-day daily streak',ok:s=>s.bestStreak>=7},
+ vela:{n:'Vela',kind:'blue whale',pal:{b:'#5aa9ff',w:'#d6ecff',k:'#071420'},r:["............","...bbbbbb...","..bbbbbbbb.b",".bbkbbbbbbbb",".bbbbbbbbbb.",".wwwwwwwbb..","..wwwwww....","............","............","............"],req:'Dive 50,000 m in total',ok:s=>s.depth>=50000}};
+function drawSprite(g,id,x,y,sc,flip){const s=SPR[id];if(!s)return;s.r.forEach((row,j)=>{for(let i=0;i<row.length;i++){const ch=row[i];if(ch==='.')continue;g.fillStyle=s.pal[ch];g.fillRect(Math.round(x+(flip?row.length-1-i:i)*sc),Math.round(y+j*sc),sc,sc)}})}
+function hydrateSprites(){document.querySelectorAll('canvas[data-sp]').forEach(c=>{const sc=+c.dataset.sc||4;c.width=12*sc;c.height=10*sc;drawSprite(c.getContext('2d'),c.dataset.sp,0,0,sc)})}
+
+// ===== settings & sound
+let SET=Object.assign({snd:true,vol:.6,crt:true,calm:false,name:''},LS.get('fathom3:set',{}));
+const saveSet=()=>{LS.set('fathom3:set',SET);document.body.classList.toggle('nocrt',!SET.crt);document.body.classList.toggle('calm',SET.calm);$('snd').textContent=SET.snd?'♪':'×';$('snd').setAttribute('aria-pressed',SET.snd)};
+let AC=null;
+function ac(){if(!SET.snd)return null;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function tone(f,d,type='square',v=.15,when=0,slide=0){const a=ac();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(v*SET.vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,v=.2,from=1800,to=200){const a=ac();if(!a)return;const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='lowpass';f.frequency.setValueAtTime(from,a.currentTime);f.frequency.exponentialRampToValueAtTime(to,a.currentTime+d);g.gain.setValueAtTime(v*SET.vol,a.currentTime);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);s.connect(f).connect(g).connect(a.destination);s.start()}
+const sfx={
+ click:()=>tone(660,.05,'square',.08),
+ tick:()=>tone(1200,.03,'square',.05),
+ go:()=>{tone(523,.08);tone(784,.12,'square',.15,.08)},
+ submit:()=>tone(440,.1,'triangle',.18,0,880),
+ bad:()=>{tone(180,.12,'sawtooth',.12);tone(140,.18,'sawtooth',.12,.1)},
+ reveal:t=>{const sc=[262,330,392,440,523,587,659,784,880,1047];const n=Math.max(1,t);for(let i=0;i<n+1;i++)tone(sc[i+1]||1047,.12,'square',.12,i*.07)},
+ zillion:()=>{[523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,.25,'square',.14,i*.09));[1568,2093].forEach((f,i)=>tone(f,.5,'triangle',.1,.6+i*.12));noise(.6,.05,6000,2000)},
+ dive:()=>noise(1.6,.12,1400,160),
+ pop:()=>{noise(.4,.35,4000,300);tone(90,.3,'square',.2,0,40)},
+ done:()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.16,i*.11))};
+
+// ===== state
+let db=null,user=null,sample=null,me='local',live=false,loaded=false,crew={},names={},JUD={},OV=LS.get('fathom2:ov',{}),isOwner=null;
+const ans={};
+const getAns=d=>ans[d.key]||(ans[d.key]=d.shared?LS.get('fathom2:'+d.key,[]):[]);
+const dayQsFor=n=>Array.isArray(OV['D'+n])&&OV['D'+n].length===PER?OV['D'+n].map(resolve):dayQs(n);
+const dailyDive=n=>({key:'D'+n,n,title:`Daily dive #${n}`,qs:dayQsFor(n),shared:true,kind:n===dayNo?'daily':'archive'});
+const cleanAns=x=>x&&typeof x==='object'?{a:String(x.a||'').slice(0,40),k:String(x.k||''),l:String(x.l||x.a||'').slice(0,40),p:Math.min(80,Math.max(0.01,+x.p||1.5)),v:[0,1,2].includes(x.v)?x.v:2,z:x.z!==false,t:!!x.t,q:typeof x.q==='string'?x.q.slice(0,120):+x.q,n:String(x.n||'').slice(0,90),w:+x.w||0}:null;
+const others=key=>Object.entries(crew).filter(([id])=>id!==me).map(([id,d])=>({id,a:((d&&d.dives&&Array.isArray(d.dives[key])&&d.dives[key])||[]).map(cleanAns)})).filter(o=>o.a.length);
+function tierOf(p,x){if(!x||x.t||x.v===0)return 0;if(x.v===1&&x.z===false&&p<12)return 2;let t=p>=12?1:p>=4?3:p>=1?4:p>=0.2?5:(x.v===1&&x.z?6:5);if(x.v===2)t=Math.min(t,4);return t}
+function rateOf(d,x,i,owner){
+  if(!x||x.t||x.v===0)return{pts:0,t:0,p:null,c:0,n:0};
+  let p=x.p,c=0,n=0;
+  if(d.shared){const pool=[...others(d.key),{id:me,a:getAns(d)}].filter(o=>o.id!==owner&&o.a[i]&&!o.a[i].t&&o.a[i].v!==0);n=pool.length;c=pool.filter(o=>o.a[i].k===x.k).length;p=(p*K+100*c)/(K+n)}
+  const t=tierOf(p,x);return{pts:T[t].pts,t,p,c,n};
+}
+const rate=(d,i)=>rateOf(d,getAns(d)[i],i,me);
+const sumTo=(d,n)=>getAns(d).slice(0,n).reduce((s,_,i)=>s+rate(d,i).pts,0);
+const total=d=>sumTo(d,PER);
+
+// ===== shared answer database + judging
+const qid=q=>norm(q.p).slice(0,60);
+const cleanJ=d=>d&&typeof d==='object'&&(d.v===0||d.v===1)?{qid:String(d.qid||''),k:String(d.k||''),l:String(d.l||'').slice(0,40),p:Math.min(70,Math.max(0.01,+d.p||1)),v:d.v,z:d.z!==false,n:String(d.n||'').slice(0,90)}:null;
+function lev(a,b){const m=a.length,n=b.length;let r=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(r[j]+1,c[j-1]+1,r[j-1]+(a[i-1]===b[j-1]?0:1));r=c}return r[n]}
+function fuzzyKey(q,k){if(k.length<4)return null;const tol=k.length>=8?2:1,id=qid(q);let best=null,bd=9;
+  const pool=[...Object.keys(q.alias),...Object.values(JUD).filter(j=>j.qid===id&&j.v===1).map(j=>j.k)];
+  for(const c of pool){if(Math.abs(c.length-k.length)>tol)continue;const d=lev(c,k);if(d<bd){bd=d;best=c}}
+  return bd<=tol?(q.alias[best]||best):null}
+function remember(q,k,r){const id=qid(q)+'_'+k,d={qid:qid(q),k:r.k,l:r.l,p:r.p,v:r.v,z:r.z,n:r.n};JUD[id]=d;if(live&&db)db.doc('judged/'+id).set(d).catch(()=>{})}
+function quickCheck(qi,raw){const q=qOf(qi),id0=qid(q);let k=canon(q,raw);
+  if(q.base[k]==null&&!JUD[id0+'_'+k]){const f=fuzzyKey(q,k);if(f)k=f}
+  if(q.base[k]!=null)return{k,l:q.label[k],p:q.base[k],v:1,z:true,n:''};
+  const h=JUD[id0+'_'+k];return h?{k:h.k,l:h.l,p:h.p,v:h.v,z:h.z,n:h.n}:{k,unknown:true}}
+async function judge(qi,raw){
+  const q=qOf(qi),id0=qid(q),qc=quickCheck(qi,raw);if(!qc.unknown)return qc;const k=qc.k;
+  if(sample){
+    const prompt=`You judge answers in a party trivia game where rare but correct answers score more points.
+Question: "${q.p}"
+Player's answer: ${JSON.stringify(raw)}
+There are often thousands of correct answers. Be generous: accept ANY answer that genuinely fits, however obscure, and accept misspellings, typos, plurals, nicknames, brand names and alternate or foreign names when the intended thing is clear.
+Decide:
+- valid: does it correctly fit the question? Reject only gibberish, jokes, things that clearly don't fit, made-up items and answers far too vague to count.
+- canonical: the correctly spelled standard short name for the answer.
+- pct: estimated percent (0.01 to 70) of ordinary adults asked this question who would give this same answer first.
+- interesting: true if it's a satisfying, clever pick a crowd would applaud, false if it only fits on a technicality.
+- note: one fun fact or reason, under 14 words.
+Reply with JSON only: {"valid":true,"canonical":"","pct":1,"interesting":true,"note":""}`;
+    try{
+      const r=await Promise.race([sample.json(prompt,{modelTier:'quick'}),new Promise((_,j)=>setTimeout(()=>j({code:'timeout'}),20000))]);
+      if(r&&typeof r==='object'){const l=String(r.canonical||raw).slice(0,40),k2=canon(q,l)||k,note=String(r.note||'').slice(0,90);let res;
+        if(r.valid&&q.base[k2]!=null)res={k:k2,l:q.label[k2],p:q.base[k2],v:1,z:true,n:note};
+        else if(r.valid&&JUD[id0+'_'+k2]&&JUD[id0+'_'+k2].v===1){const h=JUD[id0+'_'+k2];res={k:h.k,l:h.l,p:h.p,v:1,z:h.z,n:h.n||note}}
+        else res={k:r.valid?k2:k,l:r.valid?l:String(raw).slice(0,40),p:Math.min(70,Math.max(0.01,+r.pct||1)),v:r.valid?1:0,z:r.interesting!==false,n:note};
+        remember(q,k,res);if(res.v===1&&k2!==k&&!JUD[id0+'_'+k2])remember(q,k2,res);return res}
+    }catch(e){if(e&&e.code==='not_granted')sample=null}
+  }
+  return{k,l:String(raw).slice(0,40),p:1.5,v:2,z:false,n:'Couldn’t be checked here, so it scores at most Rare find.'};
+}
+
+// ===== progress
+function lifeStats(){
+  const L=LS.get('fathom3:life',{dives:0,depth:0,best:0,tiers:[0,0,0,0,0,0,0]});
+  const done=[];for(let n=1;n<=dayNo;n++){const A=getAns(dailyDive(n));if(A.length>=PER)done.push({n,onTime:!A[0].w||A[0].w===n,s:total(dailyDive(n))})}
+  const set=new Set(done.filter(d=>d.onTime).map(d=>d.n));let cur=0,n=set.has(dayNo)?dayNo:dayNo-1;while(set.has(n)){cur++;n--}
+  let best=0,run=0;for(let i=1;i<=dayNo;i++){run=set.has(i)?run+1:0;best=Math.max(best,run)}
+  return{...L,daily:done,streak:cur,bestStreak:best};
+}
+function onComplete(d){
+  const doneKeys=LS.get('fathom3:done',[]);if(doneKeys.includes(d.key))return;doneKeys.push(d.key);LS.set('fathom3:done',doneKeys.slice(-400));
+  const before=lifeStats(),L=LS.get('fathom3:life',{dives:0,depth:0,best:0,tiers:[0,0,0,0,0,0,0]}),tot=total(d);
+  L.dives++;L.depth+=tot*10;L.best=Math.max(L.best,tot);getAns(d).forEach((_,i)=>L.tiers[rate(d,i).t]++);LS.set('fathom3:life',L);
+  if(d.kind==='unlimited'){const U=LS.get('fathom3:unl',{games:0,best:0,sum:0});U.games++;U.best=Math.max(U.best,tot);U.sum+=tot;LS.set('fathom3:unl',U)}
+  if(d.kind==='pack'){const P=LS.get('fathom3:packs',{});P[d.pack]=P[d.pack]||{};P[d.pack][d.level]=Math.max(P[d.pack][d.level]||0,tot);LS.set('fathom3:packs',P)}
+  const after=lifeStats();const fresh=Object.entries(SPR).filter(([id,s])=>!s.ok(before)&&s.ok(after));
+  if(fresh.length)setTimeout(()=>toast(`New companion: ${fresh.map(([,s])=>s.n).join(', ')}!`),2600);
+}
+
+// ===== routing
+let route='menu',dive=null,S={reveal:null,busy:false,started:{},fresh:false,err:''},uiTick=null,unlDive=null,packDive=null,packView=null,archDive=null,party=null,unlocked=false,hostN=dayNo,compareId=null;
+try{unlocked=sessionStorage.getItem('fathom2:host')==='1'}catch(e){}
+const ROUTES=['menu','daily','unlimited','party','archive','packs','profile','friends','options','host'];
+function go(r){if(location.hash==='#'+r)setRoute();else location.hash='#'+r}
+function setRoute(){const h=location.hash.slice(1);route=ROUTES.includes(h)?h:'menu';S.reveal=null;S.err='';render();window.scrollTo(0,0)}
+function curDive(){return route==='daily'?dailyDive(dayNo):route==='unlimited'?unlDive:route==='packs'?packDive:route==='archive'?archDive:null}
+function render(){
+  clearInterval(uiTick);uiTick=null;const app=$('app');
+  dive=curDive();
+  if(dive)return renderDive(app);
+  const views={menu:vMenu,unlimited:vUnl,party:vParty,archive:vArchive,packs:vPacks,profile:vProfile,friends:vFriends,options:vOptions,host:vHost};
+  (views[route]||vMenu)(app);hydrateSprites();
+  if(route!=='party')setCam(route==='profile'?300:0,1600);
+}
+function bindAll(map){for(const[id,fn]of Object.entries(map)){const el=$(id);if(el)el.onclick=e=>{sfx.click();fn(e)}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){sfx.click();go(b.dataset.go)}});
+
+// ===== menu
+function vMenu(app){
+  const st=lifeStats(),D=dailyDive(dayNo),A=getAns(D),done=A.length>=PER;
+  app.innerHTML=`<div class="menu-logo"><b>FATHOM</b><span>A daily dive for rare answers</span></div>
+  <div class="panel" style="text-align:center">
+    <h3>Daily dive #${dayNo} · ${esc(dstr(dayNo))}</h3>
+    <p class="mut">${done?`You reached <b style="color:var(--gold)">${fmtM(total(D)*10)}</b> today.`:A.length?`In progress: question ${A.length+1} of ${PER}.`:'Seven prompts. Name something real that few people would think of.'}</p>
+    <div class="row" style="justify-content:center;margin:14px 0"><button class="btn big" data-go="daily">${done?'See today’s dive':A.length?'Resume dive':'Start daily dive'}</button></div>
+    <p class="mut" style="margin:0">Streak <b style="color:var(--gold)">${st.streak}</b> · Next dive in <span id="cd">--:--:--</span></p>
   </div>
-</div>
+  <div class="panel"><div class="tiles">
+    <button class="tile" data-go="unlimited"><b>Unlimited</b>Keep diving with random prompts</button>
+    <button class="tile" data-go="party"><b>Pass the urchin</b>Party game for one phone</button>
+    <button class="tile" data-go="archive"><b>Archive</b>Play earlier daily dives</button>
+    <button class="tile" data-go="packs"><b>Themed packs</b>Language, movies, sports, geography and more</button>
+    <button class="tile" data-go="profile"><b>My profile</b><span style="display:flex;align-items:center;gap:8px"><canvas class="sp" data-sp="${comp()}" data-sc="3"></canvas>Stats and companions</span></button>
+    <button class="tile" data-go="friends"><b>Friends</b>Today’s leaderboard</button>${isOwner?'<button class="tile" data-go="host" style="border-color:var(--gold)"><b style="color:var(--gold)">Edit questions</b>Only you see this. Set the daily questions.</button>':''}
+  </div></div>
+  <div class="panel"><h2>How to play</h2><p>Each prompt has many right answers. Common ones barely get you below the surface; rare ones send you deep. Every point is 10 m, so a perfect day of seven reaches 7,000 m.</p>
+  <div class="tbars">${T.slice(1).map(t=>`<div><span style="color:${t.c}">${t.n}</span><i style="--c:${t.c};width:${t.pts}%"></i><span>${t.pts}</span></div>`).join('')}</div></div>`;
+  const cd=()=>{const e=$('cd');if(!e)return;const ms=new Date(today0.getFullYear(),today0.getMonth(),today0.getDate()+1)-Date.now(),h=Math.max(0,Math.floor(ms/36e5)),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);e.textContent=[h,m,s].map(v=>String(v).padStart(2,'0')).join(':')};
+  cd();uiTick=setInterval(cd,1000);
+}
+const comp=()=>{const c=LS.get('fathom3:comp','pip');return SPR[c]&&SPR[c].ok(lifeStats())?c:'pip'};
 
-<section id="editor" hidden>
-  <div class="tabs">
-    <button class="tab active" data-tab="day">Questions by date</button>
-    <button class="tab" data-tab="bank">Question bank</button>
-    <button id="backup" class="ghost right">Download backup</button>
-  </div>
-  <p class="warn" id="persistWarn" hidden>Heads up: this server has no permanent storage set up (DATA_DIR), so edits can disappear when it restarts or redeploys. Download a backup after editing.</p>
+// ===== dive screens
+function renderDive(app){
+  const d=dive,A=getAns(d),i=A.length;
+  if(S.reveal!==null&&S.reveal<A.length)return vReveal(app,S.reveal);
+  if(i>=PER)return vResults(app);
+  const tk='fathom3:t:'+d.key+':'+i;
+  if(!S.started[d.key]&&!(d.shared&&LS.get(tk,0))&&!A.length)return vIntro(app);
+  vQuestion(app,i);
+}
+function vIntro(app){
+  const d=dive;setCam(0,1200);
+  app.innerHTML=`<div class="panel" style="text-align:center"><h3>${esc(d.kind==='pack'?PACKS[d.pack]+' pack':d.kind==='unlimited'?'Unlimited':d.kind==='archive'?dstr(d.n):dstr(dayNo))}</h3><h1>${esc(d.title)}</h1>
+  <p>Seven prompts. Each one shows for ${READ/1000} seconds, then you have ${ANSW/1000} seconds to answer.</p>
+  <p class="mut">Answers must be correct. Typos are fine. If an answer doesn’t fit, you can try again while time remains.</p>
+  <canvas class="sp" data-sp="${comp()}" data-sc="6" style="margin:6px auto 14px;display:block"></canvas>
+  <button class="btn big" id="begin">Begin dive</button></div>`;hydrateSprites();
+  bindAll({begin:()=>{S.started[d.key]=true;sfx.go();render()}});
+}
+function vQuestion(app,i){
+  const d=dive,q=qOf(d.qs[i]),tk='fathom3:t:'+d.key+':'+i;
+  let t0=d.shared?LS.get(tk,0):(S['t'+d.key+i]||0);if(!t0){t0=Date.now();if(d.shared)LS.set(tk,t0);else S['t'+d.key+i]=t0}
+  setCam(sumTo(d,i)*10,1200);
+  app.innerHTML=`<div class="panel" id="qp"><div class="qmeta"><span>Q ${i+1}/${PER}</span><span class="tag">${esc(PACKS[q.g]||'Host’s pick')}</span><span>${esc(d.title)}</span></div>
+  <div class="qtext">${esc(q.p)}</div>
+  <div id="rd"></div>
+  <div class="timer" id="tm">${'<i></i>'.repeat(25)}</div><div class="tlabel"><span id="tl">Read</span><span id="ts"></span></div>
+  <form class="ans" id="af"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Type your answer" aria-label="Your answer" disabled><button class="btn" id="sb" disabled>Dive ▼</button></form>
+  <p class="err" id="er">${esc(S.err)}</p>
+  ${d.shared&&!live&&loaded?'<p class="mut" style="font-size:18px">Playing solo: friends’ answers can’t be reached here.</p>':''}</div>`;
+  S.err='';let phase='',lastTick=-1;
+  $('af').onsubmit=e=>{e.preventDefault();if(S.busy)return;const v=$('in').value.trim();if(!v||!norm(v)){bad('Type an answer first.');return}submit(v,false,tk)};
+  const upd=()=>{
+    const t=(d.shared?LS.get(tk,t0):S['t'+d.key+i]||t0),e=Date.now()-t,inp=$('in');if(!inp){clearInterval(uiTick);return}
+    if(S.busy)return;
+    if(e<READ){if(phase!=='read'){phase='read'}const s=Math.ceil((READ-e)/1000);if(s!==lastTick){lastTick=s;$('rd').innerHTML=`<div class="ready">${s}</div>`;sfx.tick()}$('tl').textContent='Read';$('ts').textContent='';
+      [...$('tm').children].forEach(x=>x.className='');return}
+    if(phase!=='answer'){phase='answer';$('rd').innerHTML='';inp.disabled=false;$('sb').disabled=false;try{inp.focus({preventScroll:true})}catch(_){}sfx.go()}
+    const left=Math.max(0,ANSW-(e-READ)),segs=Math.ceil(left/1000);
+    $('tm').classList.toggle('low',left<8000);[...$('tm').children].forEach((x,j)=>x.className=j<segs?'':'off');
+    $('tl').textContent='Answer';$('ts').textContent=Math.ceil(left/1000)+'s';
+    if(left<6000&&segs!==lastTick){lastTick=segs;sfx.tick()}
+    if(left<=0){clearInterval(uiTick);const v=inp.value.trim();submit(v&&norm(v)?v:'',true,tk)}
+  };
+  upd();uiTick=setInterval(upd,100);
+}
+function bad(msg){S.err='';const er=$('er');if(er)er.textContent=msg;const p=$('qp');if(p){p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake')}sfx.bad()}
+async function submit(v,timeout,tk){
+  if(S.busy)return;const d=dive,A=getAns(d),i=A.length;if(i>=PER)return;const qi=d.qs[i];
+  let x;
+  if(!v){x={a:'',k:'',l:'',p:50,v:0,z:false,t:true,q:qi,n:'',w:dayNo}}
+  else{
+    S.busy=true;sfx.submit();const inp=$('in'),sb=$('sb');if(inp)inp.disabled=true;if(sb)sb.disabled=true;
+    const er=$('er');if(er)er.innerHTML='<span class="check">Checking the depths<i>…</i></span>';
+    const tA=Date.now(),j=await judge(qi,v),dur=Date.now()-tA;S.busy=false;
+    const key=tk;if(d.shared){LS.set(key,LS.get(key,Date.now())+dur)}else S['t'+d.key+i]=(S['t'+d.key+i]||Date.now())+dur;
+    if(j.v===0&&!timeout){if(curDive()&&curDive().key===d.key){S.err='';if(inp){inp.disabled=false;inp.value='';inp.focus()}if(sb)sb.disabled=false;bad(`“${v}” doesn’t fit. ${j.n||''} Try another.`)}return}
+    x={a:v.slice(0,40),...j,t:false,q:qi,w:dayNo};
+  }
+  A.push(x);if(d.shared){LS.set('fathom2:'+d.key,A);save(d)}
+  if(A.length===PER)onComplete(d);
+  S.reveal=i;S.fresh=true;const c=curDive();if(c&&c.key===d.key)render();
+}
+async function save(d){
+  if(!live||!db)return;
+  try{const ref=db.doc('picks/'+me),snap=await ref.get(),old=snap.exists?{...((snap.data()||{}).dives||{})}:{};
+    old[d.key]=getAns(d);const keep={};Object.keys(old).filter(k=>/^D\d+$/.test(k)).sort((a,b)=>+a.slice(1)-+b.slice(1)).slice(-60).forEach(k=>keep[k]=old[k]);
+    await ref.set({dives:keep})}catch(e){toast('Couldn’t reach your friends; saved on this device')}
+}
+function vReveal(app,i){
+  const d=dive,A=getAns(d),x=A[i],r=rate(d,i),t=T[r.t],q=qOf(x.q??d.qs[i]),fresh=S.fresh;S.fresh=false;
+  const o=d.shared?others(d.key).filter(y=>y.a[i]):[],cnt={},cp={},lab={...q.label};
+  o.forEach(y=>{const a=y.a[i];if(a.t||a.v===0)return;cnt[a.k]=(cnt[a.k]||0)+1;lab[a.k]=lab[a.k]||a.l;cp[a.k]=a.p});
+  const n=o.filter(y=>!y.a[i].t&&y.a[i].v!==0).length;
+  const rows=[...new Set([...Object.keys(q.base),...Object.keys(cnt)])].map(k=>({k,l:lab[k],p:((q.base[k]??cp[k]??1)*K+100*(cnt[k]||0))/(K+n)})).sort((a,b)=>b.p-a.p);
+  const top=rows.slice(0,4);if(x.k&&!x.t&&!top.some(z=>z.k===x.k))top.push({k:x.k,l:x.l,p:r.p});const max=Math.max(1,...top.map(z=>z.p));
+  const last=A.length>=PER,reviewing=!fresh&&last&&S.reviewing;
+  app.innerHTML=`<div class="panel"><div class="qmeta"><span>Q ${i+1}/${PER}</span><span class="tag">${esc(PACKS[q.g]||'Host’s pick')}</span><span id="dd">${fmtM(sumTo(d,i+1)*10)}</span></div>
+  <p class="mut" style="font-size:20px">${esc(q.p)}</p>
+  ${x.t?`<div class="stamp" style="color:${t.c}">Miss</div><p>Time ran out before an answer went in. 0 points.</p>`
+   :`<p class="said">You said <q>${esc(x.a)}</q>${norm(x.l)!==norm(x.a)?` <span class="mut">→ ${esc(x.l)}</span>`:''}</p>
+   <div class="stamp${r.t>=5?' glow':''}" style="color:${t.c}">${t.n}</div>
+   <div class="plus">+<span id="pc">${fresh?0:r.pts}</span></div>
+   <p class="mut">${t.d}${r.n?` ${r.c} of ${r.n} friends said the same thing.`:''}${x.n?`<br>${esc(x.n)}`:''}</p>`}
+  ${o.length?`<h3>Friends said</h3><ul class="chips">${o.map(y=>{const a=y.a[i];return`<li class="${a.k&&a.k===x.k?'m':''}">${a.t?'(no answer)':esc(a.a)} <span class="mut">${esc(names[y.id]||'Someone')}</span></li>`}).join('')}</ul>`:''}
+  <div class="row"><button class="btn" id="nx">${last?(S.reviewing&&i<PER-1?'Next answer':'See results'):'Next question ▼'}</button></div></div>`;
+  if(fresh){
+    setCam(sumTo(d,i+1)*10,2200);if(r.pts)sfx.dive();
+    setTimeout(()=>{if(r.t===6){sfx.zillion();burst(60);const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}else if(r.t)sfx.reveal(r.t);else sfx.bad()},250);
+    if(r.t>=5)burst(r.t===6?0:24);
+    const pc=$('pc');if(pc){const t0=performance.now();const step=()=>{const f=Math.min(1,(performance.now()-t0)/900);pc.textContent=Math.round(r.pts*f);if(f<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+  }else setCam(sumTo(d,i+1)*10,600);
+  bindAll({nx:()=>{if(last&&S.reviewing&&i<PER-1){S.reveal=i+1;render()}else{S.reveal=null;S.reviewing=false;render()}}});
+  document.onkeydown=e=>{if(e.key==='Enter'&&$('nx')&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('nx').click()}};
+  try{$('nx').focus({preventScroll:true})}catch(_){}
+}
+function rankFor(s){return s>=600?'Trench legend':s>=450?'Abyss explorer':s>=300?'Midnight diver':s>=150?'Reef wanderer':'Tide-pool paddler'}
+function shareText(d){return `FATHOM ${d.kind==='daily'||d.kind==='archive'?'#'+d.n:d.title}\n${getAns(d).map((_,i)=>T[rate(d,i).t].sq).join('')}\n${total(d)}/700 · ${fmtM(total(d)*10)}`}
+function vResults(app){
+  const d=dive,A=getAns(d),tot=total(d),st=lifeStats(),key='fathom3:shown:'+d.key,first=!S['seen'+d.key];S['seen'+d.key]=true;
+  const counts=[0,0,0,0,0,0,0];A.forEach((_,i)=>counts[rate(d,i).t]++);const rare=A.map((x,i)=>({x,r:rate(d,i)})).sort((a,b)=>b.r.pts-a.r.pts)[0];
+  const lb=d.shared?[{id:me,a:A},...others(d.key)].filter(o=>o.a.length>=PER).map(o=>({id:o.id,m:o.a.reduce((s,x,i)=>s+rateOf(d,x,i,o.id).pts,0)})).sort((a,b)=>b.m-a.m):[];
+  app.innerHTML=`<div class="panel" style="text-align:center"><h3>${esc(d.title)} complete</h3>
+  <div class="score"><span id="sc">${first?0:tot}</span><span style="font-size:.45em;color:var(--mut)"> / 700</span></div>
+  <h2 style="margin-top:10px">${fmtM(tot*10)} · ${rankFor(tot)}</h2>
+  ${d.kind==='daily'?`<p>Daily streak: <b style="color:var(--gold)">${st.streak}</b> ${st.streak===1?'day':'days'}</p>`:''}
+  <p class="mut">${rare&&rare.r.pts?`Your rarest: “${esc(rare.x.a)}” (${T[rare.r.t].n}).`:''} ${[6,5,4].filter(t=>counts[t]).map(t=>`${counts[t]} ${T[t].n}`).join(', ')}</p></div>
+  <div class="panel"><div class="res">${A.map((x,i)=>{const r=rate(d,i),t=T[r.t];return`<div style="--c:${t.c}"><span class="n">Q${i+1}</span><span>${x.t?'<span class="mut">(no answer)</span>':esc(x.a)}<br><span class="mut" style="font-size:17px">${esc(qOf(x.q??d.qs[i]).p)}</span></span><span class="chip" style="color:${t.c}">${t.n}</span><span class="p" style="color:${t.c}">${r.pts}</span></div>`}).join('')}</div>
+  <h3>Share</h3><pre class="share" id="shr">${esc(shareText(d))}</pre>
+  <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn dim" id="rv">Review answers</button>
+  ${d.kind==='unlimited'?'<button class="btn alt" id="again">Dive again</button>':d.kind==='pack'?'<button class="btn alt" id="pk">Back to pack</button>':d.kind==='archive'?'<button class="btn alt" id="ar">Calendar</button>':'<button class="btn alt" data-go="unlimited">Play Unlimited</button>'}
+  <button class="btn dim" data-go="menu">Menu</button></div></div>
+  ${lb.length>1?`<div class="panel"><h2>Friends today</h2><table><thead><tr><th>Diver</th><th class="n">Score</th><th class="n">Depth</th></tr></thead><tbody>${lb.map((o,i)=>`<tr><td>${i+1}. ${o.id===me?'You':esc(names[o.id]||'Someone')}</td><td class="n">${o.m}</td><td class="n">${fmtM(o.m*10)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  setCam(tot*10,first?1800:600);
+  if(first){sfx.done();const sc=$('sc'),t0=performance.now();const step=()=>{const f=Math.min(1,(performance.now()-t0)/1500);sc.textContent=Math.round(tot*(1-Math.pow(1-f,3)));if(f<1)requestAnimationFrame(step)};requestAnimationFrame(step);if(tot>=450)burst(40)}
+  bindAll({cp:async()=>{try{await navigator.clipboard.writeText(shareText(d));toast('Copied')}catch(e){toast('Copy blocked; select the text above')}},
+    rv:()=>{S.reviewing=true;S.reveal=0;render()},again:()=>newUnl(),pk:()=>{packDive=null;packView=d.pack;render()},ar:()=>{archDive=null;render()}});
+}
 
-  <div id="tab-day">
-    <div class="row">
-      <label>Date (UTC) <input type="date" id="edDate"></label>
-      <span id="edStatus" class="pill"></span>
-    </div>
-    <div id="dayRows" class="rows"></div>
-    <div class="row">
-      <button id="dayAdd" class="ghost">+ Add question</button>
-      <button id="daySave">Save for this date</button>
-      <button id="dayReset" class="ghost">Go back to bank questions</button>
-    </div>
-  </div>
+// ===== unlimited
+function newUnl(){unlDive={key:'U'+Date.now(),title:'Unlimited dive',qs:shuffle(Q.map((_,i)=>i)).slice(0,PER),shared:false,kind:'unlimited'};S.started[unlDive.key]=true;render()}
+function vUnl(app){const U=LS.get('fathom3:unl',{games:0,best:0,sum:0});
+  app.innerHTML=`<div class="panel"><h1>Unlimited</h1><p>Seven random prompts from the whole ocean, as many times as you like. Scores here are kept apart from your daily dive.</p>
+  <div class="stats"><div><b>${U.games}</b><span>dives</span></div><div><b>${U.best}</b><span>best score</span></div><div><b>${U.games?Math.round(U.sum/U.games):0}</b><span>average</span></div><div><b>${fmtM(U.best*10)}</b><span>deepest</span></div></div>
+  <button class="btn big" id="st">Start a dive</button></div>`;bindAll({st:newUnl})}
 
-  <div id="tab-bank" hidden>
-    <p class="meta">Days with no questions of their own pick 5 from this bank, without repeats until the bank is used up. Changing the bank changes which questions future days get.</p>
-    <div id="bankRows" class="rows"></div>
-    <div class="row">
-      <button id="bankAdd" class="ghost">+ Add question</button>
-      <button id="bankSave">Save bank</button>
-    </div>
-  </div>
-  <p id="edMsg" class="edmsg"></p>
-</section>
+// ===== archive (calendar)
+let calM=null;
+function vArchive(app){
+  const first=dateOf(1);if(!calM)calM=new Date(today0.getFullYear(),today0.getMonth(),1);
+  const y=calM.getFullYear(),m=calM.getMonth(),days=new Date(y,m+1,0).getDate(),lead=(new Date(y,m,1).getDay()+6)%7;
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<button class="cell empty" disabled aria-hidden="true"></button>');
+  for(let dd=1;dd<=days;dd++){const n=dayOfDate(new Date(y,m,dd)),ok=n>=1&&n<=dayNo,A=ok?getAns(dailyDive(n)):[],s=A.length>=PER?total(dailyDive(n)):null,c=s==null?'':T[s>=450?6:s>=350?5:s>=250?4:s>=150?3:1].c;
+    cells.push(`<button class="cell${n===dayNo?' today':''}" ${ok?`data-day="${n}"`:'disabled'} style="--c:${c}" aria-label="${dd}${s!=null?', score '+s:''}">${dd}<small>${s!=null?s:A.length?'…':ok?'#'+n:''}</small></button>`)}
+  const canPrev=new Date(y,m,1)>new Date(first.getFullYear(),first.getMonth(),1),canNext=new Date(y,m+1,1)<=today0;
+  app.innerHTML=`<div class="panel"><h1>Archive</h1><p class="mut">Every daily dive since #1. Tap a day to play it or see how you did.</p>
+  <div class="row" style="justify-content:space-between;margin:10px 0"><button class="btn dim" id="pm" ${canPrev?'':'disabled'}>◀</button><h2 style="margin:0">${calM.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h2><button class="btn dim" id="nm" ${canNext?'':'disabled'}>▶</button></div>
+  <div class="cal">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span class="dow">${x}</span>`).join('')}${cells.join('')}</div>
+  <p class="mut" style="font-size:18px">Numbers under a date are your score. Archive plays don’t count toward your streak.</p></div>`;
+  bindAll({pm:()=>{calM=new Date(y,m-1,1);render()},nm:()=>{calM=new Date(y,m+1,1);render()}});
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{sfx.click();const n=+b.dataset.day;if(n===dayNo)return go('daily');archDive=dailyDive(n);render()});
+}
 
-<main>
-  <header>
-    <h1>Ballpark</h1>
-    <p class="sub">Five numbers a day. Get as close as you can.</p>
-    <p class="meta" id="meta"></p>
-  </header>
+// ===== packs
+const packQs=k=>Q.map((q,i)=>q.g===k?i:-1).filter(i=>i>=0);
+const levelsOf=k=>Math.max(1,Math.floor(packQs(k).length/PER));
+const starsFor=s=>s>=550?3:s>=400?2:s>=250?1:0;
+function vPacks(app){
+  const P=LS.get('fathom3:packs',{});
+  if(!packView){app.innerHTML=`<div class="panel"><h1>Themed packs</h1><p class="mut">Each pack has levels of seven prompts. Earn stars to unlock the next level.</p>
+  <div class="tiles">${Object.entries(PACKS).map(([k,n])=>{const L=levelsOf(k),st=Object.values(P[k]||{}).reduce((s,v)=>s+starsFor(v),0);return`<button class="tile" data-pk="${k}"><b>${esc(n)}</b>${L} level${L>1?'s':''} · <span class="stars">${'★'.repeat(Math.min(st,9))}${st?'':'☆'}</span> ${st}/${L*3}</button>`}).join('')}</div></div>`;
+    document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{sfx.click();packView=b.dataset.pk;render()});return}
+  const k=packView,L=levelsOf(k),qs=packQs(k),best=P[k]||{};
+  app.innerHTML=`<div class="panel"><h3>Themed pack</h3><h1>${esc(PACKS[k])}</h1><p class="mut">250 points for ★, 400 for ★★, 550 for ★★★. Any star unlocks the next level.</p>
+  <div class="lvls">${Array.from({length:L},(_,l)=>{const open=l===0||best[l]>=250,s=best[l+1];return`<button class="tile" data-lv="${l+1}" ${open?'':'disabled'}><b>Level ${l+1}</b><span class="stars">${'★'.repeat(starsFor(s||0))}${'☆'.repeat(3-starsFor(s||0))}</span>${s!=null?`Best ${s}`:open?'Play':'Locked'}</button>`}).join('')}</div>
+  <button class="btn dim" id="bk">All packs</button></div>`;
+  bindAll({bk:()=>{packView=null;render()}});
+  document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{sfx.click();const l=+b.dataset.lv;packDive={key:'P'+k+l+'_'+Date.now(),pack:k,level:l,title:`${PACKS[k]} · Level ${l}`,qs:qs.slice((l-1)*PER,l*PER),shared:false,kind:'pack'};render()});
+}
 
-  <section id="game" hidden>
-    <div class="progress" id="progress"></div>
-    <p class="question" id="question"></p>
-    <form id="form" autocomplete="off">
-      <input id="guess" inputmode="decimal" placeholder="e.g. 4500, 3.2 million, 7e9" required>
-      <span class="unit" id="unit"></span>
-      <button type="submit">Guess</button>
-    </form>
-    <p class="hint" id="parsed"></p>
-    <div id="result" hidden>
-      <p class="answer" id="answer"></p>
-      <p class="score" id="qscore"></p>
-      <button id="next">Next</button>
-    </div>
-  </section>
+// ===== profile
+function vProfile(app){
+  const st=lifeStats(),c=comp(),hist=[];for(let n=Math.max(1,dayNo-13);n<=dayNo;n++){const D=dailyDive(n),A=getAns(D);hist.push({n,s:A.length>=PER?total(D):0})}
+  const dl=st.daily.length,avg=dl?Math.round(st.daily.reduce((s,d)=>s+d.s,0)/dl):0,tt=st.tiers.reduce((a,b)=>a+b,0)||1;
+  app.innerHTML=`<div class="panel"><div class="row"><canvas class="sp" data-sp="${c}" data-sc="7"></canvas><div><h3>Diver</h3><h1 style="margin:0">${esc(SET.name||myName||'You')}</h1><p class="mut" style="margin:6px 0 0">Diving with ${SPR[c].n} the ${SPR[c].kind}</p></div></div>
+  <div class="stats"><div><b>${st.streak}</b><span>day streak</span></div><div><b>${st.bestStreak}</b><span>best streak</span></div><div><b>${dl}</b><span>daily dives</span></div><div><b>${avg}</b><span>daily average</span></div><div><b>${st.best}</b><span>best score</span></div><div><b>${fmtM(st.depth)}</b><span>total depth</span></div><div><b>${st.dives}</b><span>dives, all modes</span></div><div><b>${st.tiers[6]}</b><span>One in a Fathoms</span></div></div>
+  <h2>Last 14 days</h2><div class="hist">${hist.map(h=>`<i title="#${h.n}: ${h.s}" style="height:${Math.max(2,h.s/7)}%;${h.s?'':'background:#0f3a4a'}"></i>`).join('')}</div><p class="mut" style="font-size:17px">Daily scores, oldest on the left.</p>
+  <h2>Answers by tier</h2><div class="tbars">${T.map((t,i)=>`<div><span style="color:${t.c}">${t.n}</span><i style="--c:${t.c};width:${st.tiers[i]/tt*100}%"></i><span>${st.tiers[i]}</span></div>`).join('')}</div></div>
+  <div class="panel"><h2>Dive companions</h2><p class="mut">Unlock companions as you dive. Pick one to swim beside you.</p><div class="comps">${Object.entries(SPR).map(([id,s])=>{const ok=s.ok(st);return`<button class="comp${id===c?' sel':''}${ok?'':' lock'}" data-cp="${id}" ${ok?'':'aria-disabled="true"'}><canvas class="sp" data-sp="${id}" data-sc="5"></canvas><b>${s.n}</b>${ok?esc(s.kind):esc(s.req)}</button>`}).join('')}</div></div>`;
+  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const id=b.dataset.cp;if(!SPR[id].ok(lifeStats())){sfx.bad();toast(SPR[id].req);return}sfx.go();LS.set('fathom3:comp',id);render()});
+}
+let myName='';
 
-  <section id="done" hidden>
-    <h2>Today's score</h2>
-    <p class="big" id="total"></p>
-    <pre id="grid"></pre>
-    <button id="share">Copy results</button>
-    <p class="stats" id="stats"></p>
-    <p class="meta">A new puzzle arrives at midnight UTC.</p>
-  </section>
+// ===== friends
+function vFriends(app){
+  const D=dailyDive(dayNo),mine=getAns(D),done=mine.length>=PER;
+  if(!live){app.innerHTML=`<div class="panel"><h1>Friends</h1><p>${loaded?'Friends’ scores can’t be reached from here. Open Fathom from its link in Claude, signed in, to see them.':'Connecting…'}</p><p class="mut">To invite friends, share this page from the Share button on Fathom’s page in Claude. Everyone you share it with who opens it joins the same leaderboard.</p></div>`;return}
+  const ids=[me,...Object.keys(crew).filter(id=>id!==me)];
+  const sc=(id,n)=>{const d=dailyDive(n),a=id===me?getAns(d):((crew[id]&&crew[id].dives&&crew[id].dives['D'+n])||[]).map(cleanAns);return a.length>=PER?a.reduce((s,x,i)=>s+rateOf(d,x,i,id).pts,0):null};
+  const today=ids.map(id=>({id,s:sc(id,dayNo)})).filter(o=>o.s!=null).sort((a,b)=>b.s-a.s);
+  const week=ids.map(id=>{let s=0,c=0;for(let n=Math.max(1,dayNo-6);n<=dayNo;n++){const v=sc(id,n);if(v!=null){s+=v;c++}}return{id,s,c}}).filter(o=>o.c).sort((a,b)=>b.s-a.s);
+  const nm=id=>id===me?'You':esc(names[id]||'Someone');
+  const cmp=compareId&&done?(()=>{const a=((crew[compareId]&&crew[compareId].dives&&crew[compareId].dives['D'+dayNo])||[]).map(cleanAns);return`<h2>You vs ${nm(compareId)}</h2><table><thead><tr><th>Q</th><th>You</th><th>${nm(compareId)}</th></tr></thead><tbody>${mine.map((x,i)=>{const r1=rate(D,i),y=a[i],r2=y?rateOf(D,y,i,compareId):null;return`<tr><td>${i+1}</td><td style="color:${T[r1.t].c}">${x.t?'—':esc(x.a)} (${r1.pts})</td><td style="color:${r2?T[r2.t].c:'inherit'}">${y?(y.t?'—':esc(y.a))+` (${r2.pts})`:'…'}</td></tr>`}).join('')}</tbody></table>`})():'';
+  app.innerHTML=`<div class="panel"><h1>Friends</h1>
+  <h2>Today · Dive #${dayNo}</h2>${today.length?`<table><thead><tr><th>Diver</th><th class="n">Score</th><th class="n">Depth</th></tr></thead><tbody>${today.map((o,i)=>`<tr class="${o.id!==me&&done?'click':''}" ${o.id!==me&&done?`data-cmp="${esc(o.id)}" tabindex="0"`:''}><td>${i+1}. ${nm(o.id)}</td><td class="n">${o.s}</td><td class="n">${fmtM(o.s*10)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Nobody has finished today yet.</p>'}
+  <p class="mut" style="font-size:18px">${done?'Tap a friend to compare answers.':'Finish today’s dive to compare answers with friends.'}</p>${cmp}
+  <h2>This week</h2>${week.length?`<table><thead><tr><th>Diver</th><th class="n">Dives</th><th class="n">Total</th></tr></thead><tbody>${week.map((o,i)=>`<tr><td>${i+1}. ${nm(o.id)}</td><td class="n">${o.c}</td><td class="n">${o.s}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">No dives this week yet.</p>'}</div>
+  <div class="panel"><h2>Invite friends</h2><p>Share Fathom from the Share button on its page in Claude. Anyone you share it with who opens it joins this leaderboard automatically.</p>${done?'<button class="btn alt" id="cp">Copy my result to send</button>':''}</div>`;
+  document.querySelectorAll('[data-cmp]').forEach(r=>{r.onclick=()=>{compareId=r.dataset.cmp;render()};r.onkeydown=e=>{if(e.key==='Enter')r.click()}});
+  bindAll({cp:async()=>{try{await navigator.clipboard.writeText(shareText(D));toast('Copied')}catch(e){toast('Copy blocked')}}});
+}
 
-  <details class="how">
-    <summary>How scoring works</summary>
-    <p>Each guess scores up to 100 points. Exact means 100. Being off by a factor of 10 means 50, and being off by a factor of 100 or more means 0. Shorthand works: <code>5k</code>, <code>2.5m</code>, <code>3 billion</code>, <code>6e23</code>.</p>
-  </details>
-</main>
-<script src="app.js"></script>
-<script src="admin.js"></script>
+// ===== options + host editor
+function vOptions(app){
+  app.innerHTML=`<div class="panel"><h1>Options</h1>
+  <div class="opt"><span>Sound</span><button class="btn dim" id="o1">${SET.snd?'On':'Off'}</button></div>
+  <div class="opt"><label for="o2">Volume</label><input id="o2" type="range" min="0" max="1" step="0.1" value="${SET.vol}"></div>
+  <div class="opt"><span>Scanline screen effect</span><button class="btn dim" id="o3">${SET.crt?'On':'Off'}</button></div>
+  <div class="opt"><span>Reduce motion</span><button class="btn dim" id="o4">${SET.calm?'On':'Off'}</button></div>
+  <div class="opt"><label for="o5">Display name on this device</label><input id="o5" type="text" maxlength="20" value="${esc(SET.name)}" placeholder="${esc(myName||'You')}"></div>
+  <div class="opt"><span>Host tools</span><button class="btn dim" data-go="host">Question editor</button></div></div>`;
+  bindAll({o1:()=>{SET.snd=!SET.snd;saveSet();render()},o3:()=>{SET.crt=!SET.crt;saveSet();render()},o4:()=>{SET.calm=!SET.calm;saveSet();render()}});
+  $('o2').oninput=e=>{SET.vol=+e.target.value;saveSet()};$('o2').onchange=()=>sfx.click();$('o5').onchange=e=>{SET.name=e.target.value.trim().slice(0,20);saveSet();toast('Saved')};
+}
+function vHost(app){
+  if(!unlocked){app.innerHTML=`<div class="panel"><h1>Host</h1><form id="cf" class="ans"><input id="cd" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Code" aria-label="Host code"><button class="btn">Unlock</button></form><p class="err" id="cm"></p></div>`;
+    $('cf').onsubmit=e=>{e.preventDefault();if($('cd').value.trim()==='0920'){unlocked=true;try{sessionStorage.setItem('fathom2:host','1');sessionStorage.setItem('fathom2:pin',$('cd').value.trim())}catch(_){}sfx.go();render()}else{$('cm').textContent='That code doesn’t open anything.';$('cd').value='';sfx.bad()}};return}
+  const n=hostN,custom=Array.isArray(OV['D'+n]),qs=dayQsFor(n);
+  const played=Object.values(crew).filter(c=>c&&c.dives&&Array.isArray(c.dives['D'+n])&&c.dives['D'+n].length).length;
+  app.innerHTML=`<div class="panel"><h3>Host · question editor</h3><h1>Dive #${n}</h1>
+  <div class="row" style="margin-bottom:10px"><button class="btn dim" id="hp" ${n<=1?'disabled':''}>◀</button><span>${esc(dstr(n))}${n===dayNo?' (today)':''}</span><button class="btn dim" id="hn">▶</button></div>
+  <p class="mut">${custom?'Using your questions.':'Using built-in questions.'} Type anything, or pick from the ${Q.length} built-in prompts.</p>
+  <datalist id="bk">${Q.map(q=>`<option value="${esc(q.p)}">`).join('')}</datalist>
+  ${qs.map((r,i)=>`<div class="slot"><span>${i+1}</span><input data-s="${i}" list="bk" maxlength="120" value="${esc(qOf(r).p)}" aria-label="Question ${i+1}"><button class="btn dim" data-rnd="${i}">Mix</button></div>`).join('')}
+  <div class="row" style="margin-top:14px"><button class="btn" id="hs">Save</button>${custom?'<button class="btn dim" id="hr">Use built-in</button>':''}<button class="btn dim" id="hl">Lock</button></div>
+  <p class="err" id="hm">${played?`${played} ${played===1?'person has':'people have'} already played this day; changing it mixes up comparisons.`:''}</p>
+  <p class="mut" style="font-size:18px">${isOwner===false?'Only the page’s owner can save questions for everyone.':'Saved questions go to everyone who opens the page.'}</p></div>`;
+  bindAll({hp:()=>{hostN--;render()},hn:()=>{hostN++;render()},hl:()=>{unlocked=false;try{sessionStorage.removeItem('fathom2:host');sessionStorage.removeItem('fathom2:pin')}catch(_){}go('menu')},
+    hs:async()=>{const arr=[...document.querySelectorAll('[data-s]')].map(x=>x.value.trim().replace(/\s+/g,' '));
+      if(arr.some(t=>t.length<3)){$('hm').textContent='Fill in all seven questions first.';return}
+      if(new Set(arr.map(t=>t.toLowerCase())).size<PER){$('hm').textContent='Two of the questions are the same.';return}
+      await setOV('D'+n,arr)},hr:()=>setOV('D'+n,null)});
+  document.querySelectorAll('[data-rnd]').forEach(b=>b.onclick=()=>{document.querySelector(`[data-s="${b.dataset.rnd}"]`).value=Q[Math.floor(Math.random()*Q.length)].p});
+}
+async function setOV(key,arr){const prev=OV[key];if(arr)OV[key]=arr;else delete OV[key];LS.set('fathom2:ov',OV);
+  if(live&&db){try{const ref=db.doc('questions/'+key);if(arr)await ref.set({qs:arr});else await ref.delete();toast(arr?'Saved for everyone':'Back to built-in')}catch(e){if(prev)OV[key]=prev;else delete OV[key];LS.set('fathom2:ov',OV);toast('Only the page’s owner can save questions')}}
+  else toast('Saved on this device only');render()}
+
+// ===== party: pass the urchin (one device)
+function vParty(app){
+  setCam(1800,1500);
+  if(!party||party.stage==='setup'){const ppl=LS.get('fathom2:ppl',[]);party={stage:'setup',ppl};
+    app.innerHTML=`<div class="panel"><h1>Pass the urchin</h1><p>Hot-potato trivia for 2 to 8 players on one device. The holder types an answer that fits the category and presses Enter to pass. The fuse is hidden and lasts 10 to 30 seconds, and nobody gets fewer than 8 seconds after a pass. Hold it when it pops and you take a spike. Three spikes and you’re out.</p>
+    <form class="ans" id="pf"><input id="pn" maxlength="14" placeholder="Player name" aria-label="Player name"><button class="btn dim">Add</button></form>
+    <ul class="chips" style="margin-top:12px">${ppl.map((n,i)=>`<li>${esc(n)} <button class="hb" style="min-height:30px;min-width:30px;font-size:10px" data-rm="${i}" aria-label="Remove ${esc(n)}">×</button></li>`).join('')}</ul>
+    <button class="btn big" id="ps" ${ppl.length<2?'disabled':''}>Start</button></div>`;
+    $('pf').onsubmit=e=>{e.preventDefault();const v=$('pn').value.trim();if(v&&ppl.length<8){ppl.push(v);LS.set('fathom2:ppl',ppl);sfx.click();party=null;render();$('pn').focus()}};
+    document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ppl.splice(+b.dataset.rm,1);LS.set('fathom2:ppl',ppl);party=null;render()});
+    bindAll({ps:()=>{party={stage:'ready',ppl,sp:ppl.map(()=>0),cur:0};render()}});return}
+  const P=party,alive=P.sp.map((s,i)=>s<3?i:-1).filter(i=>i>=0);
+  const lives=`<div class="lives">${P.ppl.map((n,i)=>`<span class="${P.sp[i]>=3?'out':''}" style="${i===P.cur&&P.stage==='live'?'color:var(--gold)':''}">${esc(n)} ${'✶'.repeat(P.sp[i])}${'·'.repeat(3-Math.min(3,P.sp[i]))}</span>`).join('')}</div>`;
+  if(alive.length<2){app.innerHTML=`<div class="panel" style="text-align:center"><h3>Game over</h3><div class="holder">${esc(P.ppl[alive[0]]??'Nobody')} wins!</div>${lives}<div class="row" style="justify-content:center"><button class="btn" id="pa">Play again</button><button class="btn dim" id="pe">Change players</button></div></div>`;
+    bindAll({pa:()=>{party={stage:'ready',ppl:P.ppl,sp:P.ppl.map(()=>0),cur:0};render()},pe:()=>{party=null;render()}});return}
+  while(P.sp[P.cur]>=3)P.cur=(P.cur+1)%P.ppl.length;
+  if(P.stage==='ready'){app.innerHTML=`<div class="panel" style="text-align:center"><h3>Next round</h3><canvas class="urchin" id="uc" width="64" height="64"></canvas><div class="holder">${esc(P.ppl[P.cur])} starts</div>${lives}<button class="btn big" id="pr">Light the fuse</button></div>`;
+    drawUrchin(0,false);bindAll({pr:()=>{Object.assign(P,{stage:'live',cat:Q[Math.floor(Math.random()*Q.length)],used:[],t0:Date.now(),fuse:10000+Math.random()*20000});sfx.go();render()}});return}
+  if(P.stage==='live'){
+    app.innerHTML=`<div class="panel" style="text-align:center"><h3>Category</h3><div class="qtext" style="min-height:0">${esc(P.cat.p)}</div><canvas class="urchin" id="uc" width="64" height="64"></canvas>
+    <div class="holder" id="ph">${esc(P.ppl[P.cur])}</div><form class="ans" id="pf"><input id="pi" autocomplete="off" maxlength="40" placeholder="Answer, then Enter" aria-label="Answer"><button class="btn">Pass</button></form><p class="err" id="pe"></p>
+    <ul class="chips" id="pu" style="justify-content:center">${P.used.map(u=>`<li>${esc(u)}</li>`).join('')}</ul>${lives}</div>`;
+    $('pi').focus();
+    $('pf').onsubmit=e=>{e.preventDefault();const v=$('pi').value.trim(),qi=Q.indexOf(P.cat);if(!v||!norm(v)){return}
+      const qc=quickCheck(qi,v),k=qc.k;
+      if(P.used.some(u=>{const c=quickCheck(qi,u);return c.k===k}))return partyBad('Already said!');
+      if(!qc.unknown&&qc.v===0)return partyBad('That doesn’t fit.');
+      P.used.push(qc.unknown?v:qc.l);sfx.submit();
+      const el=Date.now()-P.t0;if(P.fuse-el<8000)P.fuse=el+8000;
+      do{P.cur=(P.cur+1)%P.ppl.length}while(P.sp[P.cur]>=3);
+      $('ph').textContent=P.ppl[P.cur];$('pi').value='';$('pe').textContent='';$('pu').innerHTML=P.used.map(u=>`<li>${esc(u)}</li>`).join('');
+      document.querySelectorAll('.lives span').forEach((s,i)=>s.style.color=i===P.cur?'var(--gold)':'')};
+    let nextTick=0;
+    uiTick=setInterval(()=>{if(route!=='party'||P.stage!=='live'){clearInterval(uiTick);return}const el=Date.now()-P.t0;
+      if(el>=P.fuse){clearInterval(uiTick);P.sp[P.cur]++;P.stage='pop';P.loser=P.cur;sfx.pop();burst(40,'#c38cff');render();return}
+      const f=Math.min(1,el/30000);drawUrchin(f,true);if(Date.now()>nextTick){sfx.tick();nextTick=Date.now()+Math.max(140,700-f*560)}},50);
+    drawUrchin(0,true);return}
+  app.innerHTML=`<div class="panel" style="text-align:center"><h3>Pop!</h3><canvas class="urchin" id="uc" width="64" height="64"></canvas><div class="holder" style="color:var(--coral)">${esc(P.ppl[P.loser])} got spiked</div><p class="mut">${P.used.length} answers that round.</p>${lives}<button class="btn big" id="pn">Next round</button></div>`;
+  drawPop();bindAll({pn:()=>{P.stage='ready';P.cur=(P.loser+1)%P.ppl.length;render()}});
+}
+function partyBad(m){const e=$('pe');if(e)e.textContent=m;sfx.bad();const p=$('pi');if(p){p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');p.select()}}
+function drawUrchin(f,lv){const c=$('uc');if(!c)return;const g=c.getContext('2d');g.clearRect(0,0,64,64);const t=performance.now()/1000,r=11+f*8,sh=lv?(f>.5?Math.round(Math.sin(t*60)*f*2):0):0,cx=32+sh,cy=33+Math.round(Math.sin(t*3)*1);
+  g.fillStyle='#c38cff';for(let i=0;i<16;i++){const a=i/16*Math.PI*2+t*.2,l=r+5+(i%2)*3;for(let s=r-2;s<l;s+=1.5){g.fillRect(Math.round(cx+Math.cos(a)*s),Math.round(cy+Math.sin(a)*s),1,1)}}
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){const d=x*x+y*y;if(d<=r*r){g.fillStyle=d<(r*.5)**2&&x<0&&y<0?'#e2c8ff':d>(r-2)**2?'#6a3aa8':'#9a62e0';g.fillRect(cx+x,cy+y,1,1)}}
+  g.fillStyle='#071420';g.fillRect(cx-5,cy-3,2,3);g.fillRect(cx+3,cy-3,2,3);g.fillRect(cx-2,cy+4,4,1);if(f>.6){g.fillStyle='#ff8a5c';g.fillRect(cx-8,cy+1,3,2);g.fillRect(cx+5,cy+1,3,2)}}
+function drawPop(){const c=$('uc');if(!c)return;const g=c.getContext('2d');g.clearRect(0,0,64,64);g.fillStyle='#c38cff';for(let i=0;i<40;i++){const a=Math.random()*6.28,d=8+Math.random()*24;g.fillRect(Math.round(32+Math.cos(a)*d),Math.round(32+Math.sin(a)*d),2,2)}g.fillStyle='#ffd84d';g.font='10px monospace';g.fillText('POP',23,36)}
+
+// ===== the ocean (pixel canvas)
+const cv=$('bg'),gx=cv.getContext('2d');let W=0,H=0,PXS=3;
+function resize(){PXS=innerWidth<600?2:3;W=Math.ceil(innerWidth/PXS);H=Math.ceil(innerHeight/PXS);cv.width=W;cv.height=H;gx.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+const STOPS=[[-100,[150,222,236]],[0,[64,190,200]],[150,[30,140,168]],[600,[16,92,128]],[1500,[10,54,90]],[3000,[7,30,56]],[5000,[4,14,30]],[7400,[2,5,11]]];
+function water(m){if(m<=STOPS[0][0])return STOPS[0][1];for(let i=1;i<STOPS.length;i++)if(m<=STOPS[i][0]){const[a,ca]=STOPS[i-1],[b,cb]=STOPS[i],f=(m-a)/(b-a);return ca.map((v,j)=>v+(cb[j]-v)*f)}return STOPS.at(-1)[1]}
+const q8=v=>Math.round(v/6)*6;
+let cam=0,camFrom=0,camTo=0,camT0=0,camDur=1;
+function setCam(to,dur){camFrom=cam;camTo=Math.max(0,Math.min(7100,to));camT0=performance.now();camDur=Math.max(1,dur)}
+const ease=f=>f<.5?4*f*f*f:1-Math.pow(-2*f+2,3)/2;
+function rng(seed){let a=seed>>>0;return()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const chunks=new Map();
+function chunk(c){if(chunks.has(c))return chunks.get(c);const r=rng(c*7919+13),m0=c*100,list=[];
+  const add=(type,n)=>{for(let i=0;i<n;i++)list.push({type,m:m0+r()*100,x:r(),s:r(),ph:r()*6.28,v:.3+r()*.7,c:r()})};
+  if(m0<900){add('fish',2+Math.floor(r()*3));if(r()<.5)add('school',1);if(r()<.6)add('crab',1)}
+  if(m0<300){add('coral',3)}
+  if(m0<700)add('kelp',2);
+  if(m0>=600&&m0<3000){if(r()<.7)add('jelly',1+Math.floor(r()*2));if(r()<.3)add('squid',1)}
+  if(m0>=1200&&m0<5200)add('lantern',3+Math.floor(r()*4));
+  if(m0>=2200&&m0<4200&&r()<.12)add('whale',1);
+  if(m0>=3000&&m0<6000&&r()<.3)add('siph',1);
+  if(m0>=4200&&r()<.45)add('angler',1);
+  if((c===12||c===13||c===45||c===46)&&r()<.9)add('ruin',1);
+  chunks.set(c,list);return list}
+const bubbles=[],snow=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),p:.4+Math.random()*.8})),sparks=[];
+let PLX=0;function burst(n,col){if(!n)return;for(let i=0;i<n;i++)sparks.push({x:PLX+18||W*.72,y:H*.32,vx:(Math.random()-.5)*3,vy:(Math.random()-.8)*3,l:60+Math.random()*50,c:col||(Math.random()<.5?'#ffd84d':'#fff6b0')})}
+function wallW(m,side){return Math.round(10+7*Math.sin(m/41+side*2)+4*Math.sin(m/13+side)+(m>6800?8:0))}
+let lastF=performance.now();
+function frame(now){
+  const dt=Math.min(50,now-lastF);lastF=now;const t=now/1000,calm=SET.calm;
+  const f=Math.min(1,(now-camT0)/camDur),prev=cam;cam=camFrom+(camTo-camFrom)*ease(f);const vel=cam-prev;
+  if(route==='menu'&&f>=1)cam=camTo+Math.sin(t*.4)*4;
+  const PY=Math.round(H*.32),sy=m=>Math.round(m-cam+PY);
+  // water bands
+  for(let y=0;y<H;y+=3){const c=water(cam-PY+y);gx.fillStyle=`rgb(${q8(c[0])},${q8(c[1])},${q8(c[2])})`;gx.fillRect(0,y,W,3)}
+  // surface & sky
+  const s0=sy(0);if(s0>-4){gx.fillStyle='#9fe3ee';gx.fillRect(0,0,W,Math.max(0,s0));gx.fillStyle='#d8f7fb';for(let x=0;x<W;x+=2)gx.fillRect(x,s0+Math.round(Math.sin(x/6+t*2)*1.5),2,2);gx.fillStyle='#fff3a0';gx.fillRect(W*.15,s0-30,10,10)}
+  // light rays
+  const ra=Math.max(0,.16-cam/3000);if(ra>0){gx.fillStyle=`rgba(220,255,250,${ra})`;for(let i=0;i<5;i++){const x0=W*(i/5)+Math.sin(t*.3+i)*10;gx.beginPath();gx.moveTo(x0,Math.max(0,s0));gx.lineTo(x0+14,Math.max(0,s0));gx.lineTo(x0+60,H);gx.lineTo(x0+30,H);gx.fill()}}
+  // distant + creatures
+  const c0=Math.floor((cam-PY-60)/100),c1=Math.floor((cam-PY+H+60)/100);
+  for(let c=Math.max(0,c0);c<=Math.min(72,c1);c++)for(const o of chunk(c))drawObj(o,sy(o.m),t);
+  // walls
+  for(let y=0;y<H;y+=2){const m=cam-PY+y;if(m<0)continue;const d=Math.min(1,m/6000),r=Math.round(40-28*d),g=Math.round(78-60*d),b=Math.round(86-56*d);
+    gx.fillStyle=`rgb(${r},${g},${b})`;const lw=wallW(m,0),rw=wallW(m,1);gx.fillRect(0,y,lw,2);gx.fillRect(W-rw,y,rw,2);
+    gx.fillStyle=`rgb(${r+14},${g+16},${b+16})`;gx.fillRect(lw-2,y,2,2);gx.fillRect(W-rw,y,2,2)}
+  // sea floor
+  const fl=sy(7060);if(fl<H){gx.fillStyle='#0b1418';gx.fillRect(0,fl,W,H-fl);gx.fillStyle='#16262c';for(let x=0;x<W;x+=4)gx.fillRect(x,fl+Math.round(Math.sin(x*.7)*2),4,3);
+    for(let i=0;i<4;i++){const vx=Math.round(W*(.2+i*.2));gx.fillStyle='#1d2a30';gx.fillRect(vx-3,fl-10,7,10);gx.fillStyle=`rgba(120,120,130,${.25})`;for(let k=0;k<6;k++)gx.fillRect(vx-2+Math.round(Math.sin(t*2+k+i)*2),fl-12-k*5-((t*10+i*7)%5),4,3);
+      gx.fillStyle='#e8e0d0';for(let w=0;w<5;w++){gx.fillRect(vx+10+w*3,fl-6-(w%3)*2,1,6+(w%3)*2);gx.fillStyle='#ff4a5a';gx.fillRect(vx+10+w*3,fl-7-(w%3)*2,1,2);gx.fillStyle='#e8e0d0'}}}
+  // marine snow
+  gx.fillStyle=`rgba(220,240,255,${Math.min(.6,.15+cam/4000)})`;for(const s of snow){const y=((s.y*H-cam*s.p+t*4*s.p)%H+H)%H;gx.fillRect(Math.round(s.x*W+Math.sin(t+s.y*9)*2),Math.round(y),1,Math.abs(vel)>2?3:1)}
+  // player
+  const pr=innerWidth/2+392,px=Math.round(innerWidth-pr>90?(pr+14)/PXS:W-40),py=PY+Math.round(Math.sin(t*2)*2);PLX=px;
+  if(route!=='party'){if(cam>2500){const gl=gx.createRadialGradient(px+18,py+14,2,px+18,py+14,60);gl.addColorStop(0,'rgba(255,240,180,.18)');gl.addColorStop(1,'rgba(255,240,180,0)');gx.fillStyle=gl;gx.fillRect(px-50,py-50,140,130)}
+    drawSprite(gx,comp(),px,py,3,true);if(Math.random()<(Math.abs(vel)>1?.6:.05))bubbles.push({x:px+Math.random()*30,y:py+10,vy:-.3-Math.random()*.5,r:Math.random()<.3?2:1})}
+  if(!calm&&Math.random()<.04)bubbles.push({x:Math.random()*W,y:H+2,vy:-.2-Math.random()*.4,r:1});
+  gx.strokeStyle='rgba(220,250,255,.6)';gx.fillStyle='rgba(220,250,255,.6)';
+  for(let i=bubbles.length-1;i>=0;i--){const b=bubbles[i];b.y+=b.vy*dt/16-vel*.6;b.x+=Math.sin(t*3+i)*.2;if(b.y<-4||b.y>H+20||bubbles.length>160){bubbles.splice(i,1);continue}if(b.r>1)gx.strokeRect(Math.round(b.x),Math.round(b.y),2,2);else gx.fillRect(Math.round(b.x),Math.round(b.y),1,1)}
+  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.03;p.l--;if(p.l<=0){sparks.splice(i,1);continue}gx.fillStyle=p.c;gx.fillRect(Math.round(p.x),Math.round(p.y),p.l>30?2:1,p.l>30?2:1)}
+  $('depth').textContent='▼ '+fmtM(cam);
+  requestAnimationFrame(frame);
+}
+function fishAt(x,y,c,dir,sz){gx.fillStyle=c;gx.fillRect(x,y,4*sz,2*sz);gx.fillRect(x+(dir>0?-sz:4*sz),y-(sz>1?1:0),sz,2*sz+(sz>1?2:0));gx.fillStyle='#071420';gx.fillRect(x+(dir>0?3*sz:0),y,1,1)}
+const FC=['#ffd84d','#ff8a5c','#3fe0ff','#ff6fa8','#9ff5ea'];
+function drawObj(o,y,t){if(y<-60||y>H+60)return;
+  const lw=wallW(o.m,0),rw=wallW(o.m,1);
+  switch(o.type){
+  case'fish':{const dir=o.s>.5?1:-1,span=W+40,x=Math.round(((o.x*span+dir*t*12*o.v)%span+span)%span-20);fishAt(x,y+Math.round(Math.sin(t*2+o.ph)*2),FC[Math.floor(o.c*FC.length)],dir,o.s>.8?2:1);break}
+  case'school':{const dir=o.s>.5?1:-1,span=W+80,bx=((o.x*span+dir*t*16)%span+span)%span-40;for(let k=0;k<10;k++)fishAt(Math.round(bx+(k%4)*7+Math.sin(t*3+k)*2),Math.round(y+Math.floor(k/4)*5+Math.cos(t*2+k)*2),'#bfe9ff',dir,1);break}
+  case'crab':{const side=o.s>.5,x=side?lw:W-rw-6,yy=y;gx.fillStyle='#ff5a4a';gx.fillRect(x,yy,6,3);gx.fillRect(x-1+((t*4|0)%2),yy+3,1,1);gx.fillRect(x+6-((t*4|0)%2),yy+3,1,1);gx.fillStyle='#fff';gx.fillRect(x+1,yy-1,1,1);gx.fillRect(x+4,yy-1,1,1);break}
+  case'coral':{const side=o.s>.5,x=side?lw-2:W-rw-8,cl=['#ff6fa8','#ff8a5c','#ffd84d','#b48cff'][Math.floor(o.c*4)];gx.fillStyle=cl;for(let k=0;k<5;k++){gx.fillRect(x+(k%3)*3,y-k*3,2,4);gx.fillRect(x+(k%3)*3-1,y-k*3,1,1)}break}
+  case'kelp':{const side=o.s>.5,x0=side?lw:W-rw;gx.fillStyle='#3e9a4a';for(let k=0;k<34;k++){const xx=Math.round(x0+(side?2:-3)+Math.sin(t*1.5+k/5+o.ph)*(k/6));gx.fillRect(xx,y-k*2,2,2);if(k%6===3){gx.fillStyle='#5cc26a';gx.fillRect(xx+(side?2:-2),y-k*2,2,1);gx.fillStyle='#3e9a4a'}}break}
+  case'jelly':{const x=Math.round(lw+12+o.x*(W-lw-rw-30)+Math.sin(t*.5+o.ph)*8),yy=y+Math.round(Math.sin(t*1.4+o.ph)*5),p=Math.sin(t*3+o.ph)>0?1:0,cl=o.c>.5?'rgba(190,140,255,.85)':'rgba(120,230,255,.85)';
+    gx.fillStyle=cl;gx.fillRect(x+1,yy,6,1);gx.fillRect(x,yy+1,8+p,3);gx.fillStyle='rgba(255,255,255,.6)';gx.fillRect(x+2,yy+1,1,1);gx.fillStyle=cl;for(let k=0;k<4;k++)for(let s=0;s<6;s++)gx.fillRect(x+1+k*2+Math.round(Math.sin(t*3+s+k)*.8),yy+4+s*2,1,1);break}
+  case'squid':{const x=Math.round(((o.x*W-t*8)%W+W)%W),yy=y;gx.fillStyle='#ff7a8a';gx.fillRect(x,yy,3,7);gx.fillRect(x-1,yy,1,2);gx.fillRect(x+3,yy,1,2);for(let k=0;k<4;k++)gx.fillRect(x-1+k,yy+7+((t*6+k|0)%2),1,4);break}
+  case'lantern':{const x=Math.round(lw+4+o.x*(W-lw-rw-8)+Math.sin(t*.7+o.ph)*6),yy=y+Math.round(Math.sin(t+o.ph)*3),on=Math.sin(t*2+o.ph*3)>-.3;if(!on)break;const cl=o.c>.6?'255,216,77':o.c>.3?'63,224,255':'150,255,200';gx.fillStyle=`rgba(${cl},.25)`;gx.fillRect(x-2,yy-2,5,5);gx.fillStyle=`rgb(${cl})`;gx.fillRect(x,yy,1,1);break}
+  case'whale':{const x=Math.round(((o.x*(W+200)-t*5)%(W+200)+W+200)%(W+200)-100);gx.fillStyle='rgba(10,30,50,.7)';gx.fillRect(x,y,70,12);gx.fillRect(x+6,y-3,50,3);gx.fillRect(x+70,y+2,10,6);gx.fillRect(x+80,y-2,4,14);break}
+  case'siph':{const x0=Math.round(lw+20+o.x*(W-lw-rw-40));for(let k=0;k<22;k++){const xx=x0+Math.round(Math.sin(t+k/4+o.ph)*6),on=((t*8|0)-k)%22===0;gx.fillStyle=on?'#fff6b0':'rgba(120,200,255,.5)';gx.fillRect(xx,y+k*2,on?2:1,2)}break}
+  case'angler':{const dir=o.s>.5?1:-1,x=Math.round(lw+10+o.x*(W-lw-rw-40)+Math.sin(t*.3+o.ph)*12),yy=y;gx.fillStyle='#0d1c26';gx.fillRect(x,yy,12,7);gx.fillRect(x+(dir>0?-3:12),yy+1,3,5);gx.fillStyle='#e8e8e8';gx.fillRect(x+(dir>0?9:1),yy+5,2,1);const lx=x+(dir>0?13:-2),ly=yy-5;gx.fillStyle='#0d1c26';gx.fillRect(x+(dir>0?8:3),yy-3,1,3);gx.fillRect(Math.min(lx,x+(dir>0?8:3)),yy-4,Math.abs(lx-(x+(dir>0?8:3)))+1,1);
+    const p=.6+.4*Math.sin(t*3+o.ph);gx.fillStyle=`rgba(255,216,77,${.18*p})`;gx.fillRect(lx-5,ly-5,11,11);gx.fillStyle='#ffd84d';gx.fillRect(lx-1,ly-1,2,2);break}
+  case'ruin':{const x=Math.round(lw+30+o.x*(W*.4));gx.fillStyle='rgba(4,20,34,.55)';gx.fillRect(x,y,8,60);gx.fillRect(x+40,y+10,8,50);gx.fillRect(x-4,y-4,56,6);gx.fillRect(x+16,y+24,16,4);break}
+  }}
+requestAnimationFrame(frame);
+
+// ===== misc
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+$('home').onclick=()=>{sfx.click();go('menu')};$('opt').onclick=()=>{sfx.click();go('options')};$('snd').onclick=()=>{SET.snd=!SET.snd;saveSet();if(SET.snd)sfx.go()};
+addEventListener('hashchange',setRoute);saveSet();setRoute();
+
+// ===== shared data + answer checking
+(async()=>{
+  const timer=setTimeout(()=>{if(!live){loaded=true;if(!S.busy&&!uiTick)render()}},10000);
+  try{
+    const [d,u,s]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('sample')]);
+    db=d;user=u;sample=s||null;
+    if(!db||!user){clearTimeout(timer);loaded=true;return}
+    me=await user.id();try{isOwner=await user.isOwner();const m=await user.me();myName=(m&&m.name)||''}catch(e){}if(route==='menu')render();
+    db.collection('judged').onSnapshot(snap=>{const o={...JUD};snap.docs.forEach(x=>{const j=cleanJ(x.data());if(j)o[x.id]=j});JUD=o},()=>{});
+    db.collection('questions').onSnapshot(snap=>{if(snap.metadata?.fromCache&&!snap.docs.length)return;const o={};snap.docs.forEach(x=>{const v=x.data();if(/^D\d+$/.test(x.id)&&v&&Array.isArray(v.qs)&&v.qs.length===PER)o[x.id]=v.qs.map(t=>String(t).slice(0,120))});OV=o;LS.set('fathom2:ov',OV);if(['menu','host','archive'].includes(route)&&route!=='host')render()},()=>{});
+    db.collection('picks').onSnapshot(async snap=>{
+      clearTimeout(timer);const wasLive=live;live=true;loaded=true;const c={};snap.docs.forEach(x=>{c[x.id]=x.data()});crew=c;
+      const mine=(crew[me]&&crew[me].dives)||{};let push=null;
+      for(const[k,arr]of Object.entries(mine)){if(!/^D\d+$/.test(k)||!Array.isArray(arr))continue;const loc=LS.get('fathom2:'+k,[]);if(arr.length>loc.length){ans[k]=arr.map(cleanAns);LS.set('fathom2:'+k,ans[k])}}
+      for(let n=1;n<=dayNo;n++){const k='D'+n,loc=LS.get('fathom2:'+k,[]);if(loc.length>((mine[k]||[]).length)){ans[k]=loc;push=k}}
+      if(push&&!snap.metadata?.fromCache)save({key:push,shared:true});
+      const ids=Object.keys(crew).filter(id=>id!==me);if(ids.length){try{const ps=await user.profiles(ids);ids.forEach(id=>names[id]=(ps[id]&&ps[id].name)||'Someone')}catch(e){}}
+      if(['menu','friends','profile','archive'].includes(route)||(dive&&(S.reveal!==null||getAns(dive).length>=PER))||!wasLive&&route==='menu')render();
+    },()=>{clearTimeout(timer);loaded=true});
+  }catch(e){clearTimeout(timer);loaded=true}
+})();
+}
+</script>
 </body>
 </html>

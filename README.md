@@ -1,39 +1,41 @@
-# Ballpark
+# Fathom
 
-A daily estimation game. Five numbers a day; score by how close you get.
+A daily answer-rarity trivia game. Each day has seven prompts. Every right answer counts, and the rarer it is, the deeper you dive.
+
+| Tier | Points |
+|---|---|
+| Miss | 0 |
+| Sardine | 10 |
+| Sneaky | 15 |
+| School | 30 |
+| Rare find | 60 |
+| Deep gem | 85 |
+| One in a Fathom | 100 |
+
+Modes: Daily dive, Unlimited, Pass the urchin (party), Archive, Themed packs, Profile, Friends.
 
 ## Run locally
     npm install
     npm start        # http://localhost:3000
 
-## Editing questions (PIN)
-Set the `ADMIN_PIN` environment variable. A PIN box sits at the top of the site; the right PIN opens an editor where you can:
-- **Questions by date:** pick a date and write that day's questions. **Go back to bank questions** removes them again.
-- **Question bank:** edit the pool that days without their own questions draw from.
-- **Download backup:** save everything as one JSON file.
+## Editing the daily questions
+Open **Options** (the ≡ button, top right), then **Host tools → Question editor**, and type the code (`0920` by default). You can also go straight to `/#host`. Pick a day and write its seven questions, or press **Use built-in** to go back to the built-in ones.
+The server checks the code before saving, so only someone with the code can change questions for everyone. Five wrong tries lock that visitor out for 5 minutes.
+To change the code, set the `ADMIN_PIN` environment variable. Also change `'0920'` in `public/index.html` so the editor opens with the new code.
 
-Five wrong PINs from one visitor lock that visitor out for 5 minutes. If `ADMIN_PIN` isn't set, the editor is off.
+## Answer checking (optional)
+Answers on the built-in list and close misspellings of them are recognized on their own. To accept *any* valid answer, set `ANTHROPIC_API_KEY`: the server then asks Claude to judge answers it doesn't recognize. Checked answers are saved and reused.
+Without a key, an unrecognized answer still counts but scores at most **Rare find**.
+`CLAUDE_MODEL` overrides the model, which defaults to `claude-opus-5-5`.
 
-### Keeping edits
-Edits are saved to `questions.json` and `daily.json` in `DATA_DIR`, which defaults to the app folder.
-On Render's free plan that folder resets on every redeploy or restart, so edits made in the browser can disappear.
-To keep them, do one of these:
+## Friends
+Everyone who plays on the same site is in the same crew. Each player's answers are saved on the server, so an answer gets rarer when fewer friends give it. Players set their display name in Options.
+
+## Keeping data
+Everything is saved to `data.json` in `DATA_DIR`, which defaults to the app folder.
+On Render's free plan that folder resets on every redeploy or restart. To keep data:
 - Use a paid instance with a persistent disk mounted at, say, `/var/data`, and set `DATA_DIR=/var/data`.
-- Or, after editing, click **Download backup**, then copy the `bank` and `daily` parts into `questions.json` and `daily.json` in the repo and push.
+- Or, to keep only your questions, open `/api/backup` with the `x-admin-pin` header, copy its `questions` object into `questions.json` in the repo, and push. Days in that file are loaded at start-up.
 
-## Choosing the day's questions
-- By default each day's questions come from `questions.json`, the built-in bank.
-- To set the questions for a specific day, add the date (YYYY-MM-DD, UTC) to `daily.json`:
-
-      "2026-12-08": [
-        { "q": "How tall is ...?", "a": 1234, "unit": "m" },
-        ...
-      ]
-
-  `a` must be a positive number. Any number of questions works, but 5 is typical.
-  Days with no entry in `daily.json` use the built-in bank.
-- The server reads `daily.json` again on every request, so there's no need to restart it.
-  On Render, commit and push the change; Render redeploys on its own.
-
-## Deploy to Render
-Push this folder to GitHub, then in Render choose **New → Blueprint** and pick the repo (it reads `render.yaml`).
+## Deploy on Render
+`render.yaml` sets up a free web service named `fathom`. Set `ADMIN_PIN` and, if you want any-answer checking, `ANTHROPIC_API_KEY`.
