@@ -19,13 +19,13 @@ Modes: Daily dive, Unlimited, Pass the urchin (party), Archive, Themed packs, Pr
     npm start        # http://localhost:3000
 
 ## Editing the daily questions
-Open **Options** (the ≡ button, top right), then **Host tools → Question editor**, and type the code (`0920` by default). You can also go straight to `/#host`. Pick a day and write its seven questions, or press **Use built-in** to go back to the built-in ones.
+Press the **PIN** button (top right), and type the code (`0920` by default). You can also go straight to `/#host`. Pick a day and write its seven questions, or press **Use built-in** to go back to the built-in ones.
 The server checks the code before saving, so only someone with the code can change questions for everyone. Five wrong tries lock that visitor out for 5 minutes.
 To change the code, set the `ADMIN_PIN` environment variable. Also change `'0920'` in `public/index.html` so the editor opens with the new code.
 
 ## Answer checking (optional)
 Answers on the built-in list and close misspellings of them are recognized on their own. To accept *any* valid answer, set `ANTHROPIC_API_KEY`: the server then asks Claude to judge answers it doesn't recognize. Checked answers are saved and reused.
-Without a key, an unrecognized answer still counts but scores at most **Rare find**.
+Without a key, an answer that isn't recognized is turned down ("doesn't fit, try another"). Questions you write yourself have no built-in answer list, so they need the key.
 `CLAUDE_MODEL` overrides the model, which defaults to `claude-opus-5-5`.
 
 ## Friends

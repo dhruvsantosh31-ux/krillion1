@@ -139,7 +139,7 @@ body.calm *{animation:none!important;transition:none!important}
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div id="crt"></div><div class="flash" id="flash"></div>
-<header class="hud"><button class="logo" id="home" aria-label="Main menu">FATHOM</button><div class="depth" id="depth">▼ 0 m</div><button class="hb" id="snd" aria-label="Sound on or off">♪</button><button class="hb" id="opt" aria-label="Options">≡</button></header>
+<header class="hud"><button class="logo" id="home" aria-label="Main menu">FATHOM</button><div class="depth" id="depth">▼ 0 m</div><button class="hb" id="pin" aria-label="Edit questions (PIN)" style="font-size:11px;padding:0 10px">PIN</button><button class="hb" id="snd" aria-label="Sound on or off">♪</button><button class="hb" id="opt" aria-label="Options">≡</button></header>
 <main id="app" aria-live="polite"><div class="panel"><h1>Fathom</h1><p>Loading the ocean…</p></div></main>
 <div class="toast" id="toast"></div>
 <script src="/shim.js"></script>
@@ -397,7 +397,7 @@ Reply with JSON only: {"valid":true,"canonical":"","pct":1,"interesting":true,"n
         remember(q,k,res);if(res.v===1&&k2!==k&&!JUD[id0+'_'+k2])remember(q,k2,res);return res}
     }catch(e){if(e&&e.code==='not_granted')sample=null}
   }
-  return{k,l:String(raw).slice(0,40),p:1.5,v:2,z:false,n:'Couldn’t be checked here, so it scores at most Rare find.'};
+  return{k,l:String(raw).slice(0,40),p:1.5,v:0,z:false,n:'We couldn’t confirm that answer.'};
 }
 
 // ===== progress
@@ -822,7 +822,7 @@ requestAnimationFrame(frame);
 
 // ===== misc
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
-$('home').onclick=()=>{sfx.click();go('menu')};$('opt').onclick=()=>{sfx.click();go('options')};$('snd').onclick=()=>{SET.snd=!SET.snd;saveSet();if(SET.snd)sfx.go()};
+$('home').onclick=()=>{sfx.click();go('menu')};$('pin').onclick=()=>{sfx.click();go('host')};$('opt').onclick=()=>{sfx.click();go('options')};$('snd').onclick=()=>{SET.snd=!SET.snd;saveSet();if(SET.snd)sfx.go()};
 addEventListener('hashchange',setRoute);saveSet();setRoute();
 
 // ===== shared data + answer checking
