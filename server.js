@@ -99,15 +99,47 @@ app.get('/api/backup', (req, res) => {
   res.json({ questions: Object.fromEntries(Object.entries(data.questions).map(([k, v]) => [k, v.qs])), all: data });
 });
 
-// ---------- answer checking with Claude (only when ANTHROPIC_API_KEY is set)
+// ---------- answer checking: Claude (ANTHROPIC_API_KEY) or Google Gemini (GEMINI_API_KEY, has a free tier)
 let client = null;
 if (process.env.ANTHROPIC_API_KEY) {
   const Anthropic = require('@anthropic-ai/sdk');
   client = new Anthropic();
 }
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_BASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-2.5-flash,gemini-flash-latest,gemini-2.0-flash').split(',').map(s => s.trim()).filter(Boolean);
+let geminiModel = null; // the first model name that worked
+async function askGemini(prompt) {
+  const tryList = geminiModel ? [geminiModel] : GEMINI_MODELS;
+  let lastErr = null;
+  for (const m of tryList) {
+    const r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+    });
+    if (r.status === 404) { lastErr = new Error(`model ${m} not found`); continue; }
+    if (!r.ok) { const t = await r.text(); const e = new Error(`Gemini ${r.status}: ${t.slice(0, 300)}`); e.status = r.status; throw e; }
+    const j = await r.json();
+    geminiModel = m;
+    return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(x => x.text || '').join('');
+  }
+  throw lastErr || new Error('no Gemini model worked');
+}
+async function askClaude(prompt) {
+  const msg = await client.messages.create({
+    model: MODEL,
+    max_tokens: 2000,
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (msg.stop_reason === 'refusal') return '{"valid":false,"canonical":"","pct":1,"interesting":false,"note":""}';
+  return msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+const checker = client ? 'Claude' : GEMINI_KEY ? 'Gemini' : '';
 const judgeHits = new Map();
 app.post('/api/judge', async (req, res) => {
-  if (!client) return res.status(503).json({ error: 'answer checking is off' });
+  if (!checker) return res.status(503).json({ error: 'answer checking is off' });
   const now = Date.now(), h = (judgeHits.get(req.ip) || []).filter(t => now - t < 3600e3);
   if (h.length >= 120) return res.status(429).end();
   h.push(now); judgeHits.set(req.ip, h);
@@ -125,14 +157,7 @@ Decide:
 - note: one fun fact or reason, under 14 words.
 Reply with JSON only: {"valid":true,"canonical":"","pct":1,"interesting":true,"note":""}`;
   try {
-    const msg = await client.messages.create({
-      model: MODEL,
-      max_tokens: 2000,
-      output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: prompt }],
-    });
-    if (msg.stop_reason === 'refusal') return res.json({ valid: false, canonical: answer, pct: 1, interesting: false, note: '' });
-    const text = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    const text = checker === 'Claude' ? await askClaude(prompt) : await askGemini(prompt);
     const m = text.match(/\{[\s\S]*\}/);
     if (!m) return res.status(502).end();
     const j = JSON.parse(m[0]);
@@ -143,4 +168,4 @@ Reply with JSON only: {"valid":true,"canonical":"","pct":1,"interesting":true,"n
   }
 });
 
-app.listen(PORT, () => console.log(`Fathom on http://localhost:${PORT}` + (client ? '' : ' (answer checking off: set ANTHROPIC_API_KEY)')));
+app.listen(PORT, () => console.log(`Fathom on http://localhost:${PORT}` + (checker ? ` (answers checked by ${checker})` : ' (answer checking off: set GEMINI_API_KEY or ANTHROPIC_API_KEY)')));

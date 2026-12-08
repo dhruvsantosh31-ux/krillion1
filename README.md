@@ -23,10 +23,12 @@ Press the **PIN** button (top right), and type the code (`0920` by default). You
 The server checks the code before saving, so only someone with the code can change questions for everyone. Five wrong tries lock that visitor out for 5 minutes.
 To change the code, set the `ADMIN_PIN` environment variable. Also change `'0920'` in `public/index.html` so the editor opens with the new code.
 
-## Answer checking (optional)
-Answers on the built-in list and close misspellings of them are recognized on their own. To accept *any* valid answer, set `ANTHROPIC_API_KEY`: the server then asks Claude to judge answers it doesn't recognize. Checked answers are saved and reused.
-Without a key, an answer that isn't recognized is turned down ("doesn't fit, try another"). Questions you write yourself have no built-in answer list, so they need the key.
-`CLAUDE_MODEL` overrides the model, which defaults to `claude-opus-5-5`.
+## Answer checking
+Answers on the built-in lists, and close misspellings of them, are recognized on their own. To accept *any* correct answer, give the server an AI key:
+- **Free:** get a Google Gemini API key at https://aistudio.google.com/apikey and set `GEMINI_API_KEY`. The free tier has rate limits, and Google may use free-tier requests to improve its products. `GEMINI_MODEL` overrides the model; give one name, or several separated by commas to try in order.
+- **Paid:** set `ANTHROPIC_API_KEY` to have Claude check answers. `CLAUDE_MODEL` overrides the model, which defaults to `claude-opus-5-5`. If both keys are set, Claude is used.
+
+Checked answers are saved and reused. Without a key, answers that aren't recognized are turned down, and questions you write yourself need a key, because they have no built-in answer list.
 
 ## Friends
 Everyone who plays on the same site is in the same crew. Each player's answers are saved on the server, so an answer gets rarer when fewer friends give it. Players set their display name in Options.
