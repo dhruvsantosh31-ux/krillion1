@@ -397,7 +397,7 @@ Reply with JSON only: {"valid":true,"canonical":"","pct":1,"interesting":true,"n
         remember(q,k,res);if(res.v===1&&k2!==k&&!JUD[id0+'_'+k2])remember(q,k2,res);return res}
     }catch(e){if(e&&e.code==='not_granted')sample=null}
   }
-  return{k,l:String(raw).slice(0,40),p:1.5,v:0,z:false,n:'We couldn’t confirm that answer.'};
+  return{k,l:String(raw).slice(0,40),p:1.5,v:0,z:false,n:'The fact-checker is busy right now.'};
 }
 
 // ===== progress

@@ -107,33 +107,47 @@ if (process.env.ANTHROPIC_API_KEY) {
 }
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_BASE = process.env.GEMINI_BASE || 'https://generativelanguage.googleapis.com';
-const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-2.5-flash,gemini-flash-latest,gemini-2.0-flash').split(',').map(s => s.trim()).filter(Boolean);
-let geminiModel = null; // the first model name that worked
-let geminiThinkOff = true; // turned off if a model rejects the setting
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gemini-flash-latest,gemini-2.5-flash-lite,gemini-2.5-flash,gemini-2.0-flash').split(',').map(s => s.trim()).filter(Boolean);
+const geminiGone = new Set();   // model names Google says don't exist
+const geminiBusyUntil = {};     // model -> time it may be tried again after "high demand"
+let geminiLast = null;          // the last model that answered: tried first next time
+let geminiThinkOff = true;      // turned off if a model rejects the setting
 async function askGemini(prompt) {
-  const tryList = geminiModel ? [geminiModel] : GEMINI_MODELS;
+  const deadline = Date.now() + 17000; // the game waits 20 s
+  const now = Date.now();
+  let order = GEMINI_MODELS.filter(m => !geminiGone.has(m));
+  if (geminiLast && order.includes(geminiLast)) order = [geminiLast, ...order.filter(m => m !== geminiLast)];
+  order = [...order.filter(m => !(geminiBusyUntil[m] > now)), ...order.filter(m => geminiBusyUntil[m] > now)];
   let lastErr = null;
-  for (const m of tryList) {
+  for (const m of order) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 1500) throw lastErr || new Error('out of time');
       const gen = { responseMimeType: 'application/json', temperature: 0.2 };
-      if (geminiThinkOff) gen.thinkingConfig = { thinkingBudget: 0 }; // no slow "thinking" for a quick yes/no check
-      const t0 = Date.now();
-      const r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gen }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (r.status === 404) { lastErr = new Error(`model ${m} not found`); break; }
+      if (geminiThinkOff) gen.thinkingConfig = { thinkingBudget: 0 }; // no slow "thinking" for a quick check
+      let r;
+      try {
+        r = await fetch(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gen }),
+          signal: AbortSignal.timeout(Math.min(8000, left)),
+        });
+      } catch (e) { lastErr = new Error(`${m}: ${e.message}`); geminiBusyUntil[m] = Date.now() + 60e3; break; }
+      if (r.status === 404) { geminiGone.add(m); lastErr = new Error(`model ${m} not found`); break; }
       if (!r.ok) {
         const t = await r.text();
         if (r.status === 400 && geminiThinkOff && /thinking/i.test(t)) { geminiThinkOff = false; continue; }
-        const e = new Error(`Gemini ${m} ${r.status}: ${t.slice(0, 300)}`); e.status = r.status; throw e;
+        lastErr = new Error(`Gemini ${m} ${r.status}: ${t.replace(/\s+/g, ' ').slice(0, 200)}`); lastErr.status = r.status;
+        if (r.status === 503 || r.status === 429 || r.status >= 500) { geminiBusyUntil[m] = Date.now() + 60e3; break; } // busy: try the next model
+        throw lastErr; // a bad key or bad request won't get better on another model
       }
       const j = await r.json();
-      if (geminiModel !== m) console.log(`answers checked with ${m} (${Date.now() - t0} ms)`);
-      geminiModel = m;
-      return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
+      if (geminiLast !== m) console.log(`answers checked with ${m}`);
+      geminiLast = m;
+      const text = ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join('');
+      if (text) return text;
+      lastErr = new Error(`${m}: empty answer`); break;
     }
   }
   throw lastErr || new Error('no Gemini model worked');
