@@ -666,7 +666,7 @@ function vOptions(app){
 }
 function vHost(app){
   if(!unlocked){app.innerHTML=`<div class="panel"><h1>Host</h1><form id="cf" class="ans"><input id="cd" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Code" aria-label="Host code"><button class="btn">Unlock</button></form><p class="err" id="cm"></p></div>`;
-    $('cf').onsubmit=e=>{e.preventDefault();if($('cd').value.trim()==='0920'){unlocked=true;try{sessionStorage.setItem('fathom2:host','1');sessionStorage.setItem('fathom2:pin',$('cd').value.trim())}catch(_){}sfx.go();render()}else{$('cm').textContent='That code doesn’t open anything.';$('cd').value='';sfx.bad()}};return}
+    $('cf').onsubmit=async e=>{e.preventDefault();const code=$('cd').value.trim();$('cm').textContent='Checking…';let st=0;try{st=(await fetch('/api/pin',{method:'POST',headers:{'x-admin-pin':code}})).status}catch(_){}if(st===200){unlocked=true;try{sessionStorage.setItem('fathom2:host','1');sessionStorage.setItem('fathom2:pin',code)}catch(_){}sfx.go();render()}else{$('cm').textContent=st===429?'Too many wrong tries. Wait 5 minutes.':st===503?'The editor is off: set ADMIN_PIN in Render.':st===403?'That code doesn’t open anything.':'Couldn’t reach the server. Try again.';$('cd').value='';sfx.bad()}};return}
   const n=hostN,custom=Array.isArray(OV['D'+n]),qs=dayQsFor(n);
   const played=Object.values(crew).filter(c=>c&&c.dives&&Array.isArray(c.dives['D'+n])&&c.dives['D'+n].length).length;
   app.innerHTML=`<div class="panel"><h3>Host · question editor</h3><h1>Dive #${n}</h1>

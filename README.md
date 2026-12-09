@@ -19,9 +19,9 @@ Modes: Daily dive, Unlimited, Pass the urchin (party), Archive, Themed packs, Pr
     npm start        # http://localhost:3000
 
 ## Editing the daily questions
-Press the **PIN** button (top right), and type the code (`0920` by default). You can also go straight to `/#host`. Pick a day and write its seven questions, or press **Use built-in** to go back to the built-in ones.
+Press the **PIN** button (top right), and type the code: the value of `ADMIN_PIN`. You can also go straight to `/#host`. Pick a day and write its seven questions, or press **Use built-in** to go back to the built-in ones.
 The server checks the code before saving, so only someone with the code can change questions for everyone. Five wrong tries lock that visitor out for 5 minutes.
-To change the code, set the `ADMIN_PIN` environment variable. Also change `'0920'` in `public/index.html` so the editor opens with the new code.
+Set the code with the `ADMIN_PIN` environment variable in Render. It is checked on the server and appears nowhere in the code, so changing it needs no code change. If `ADMIN_PIN` isn't set, the editor is off.
 
 ## Answer checking
 Answers on the built-in lists, and close misspellings of them, are recognized on their own. To accept *any* correct answer, give the server an AI key:

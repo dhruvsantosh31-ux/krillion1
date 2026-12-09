@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 const DATA_FILE = path.join(DATA_DIR, 'data.json');
 const SEED_FILE = path.join(__dirname, 'questions.json'); // optional, committed backup of daily questions
-const ADMIN_PIN = process.env.ADMIN_PIN || '0920';
+const ADMIN_PIN = process.env.ADMIN_PIN || ''; // set in Render; the question editor is off without it
 const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
 
 // ---------- storage
@@ -37,6 +37,7 @@ function save() {
 // ---------- PIN check with lockout
 const tries = new Map();
 function pinOk(req) {
+  if (!ADMIN_PIN) return 'off';
   const ip = req.ip, t = tries.get(ip) || { n: 0, until: 0 };
   if (t.until > Date.now()) return 'locked';
   const a = Buffer.from(String(req.get('x-admin-pin') || '')), b = Buffer.from(ADMIN_PIN);
@@ -67,13 +68,19 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// The question editor's code box asks here, so the PIN never has to be in the page.
+app.post('/api/pin', (req, res) => {
+  const p = pinOk(req);
+  res.status(p === 'ok' ? 200 : p === 'off' ? 503 : p === 'locked' ? 429 : 403).json({ ok: p === 'ok' });
+});
+
 app.get('/api/state', (req, res) => res.json(data));
 
 app.put('/api/doc/:col/:id', (req, res) => {
   const { col, id } = req.params, b = req.body || {};
   if (id.length > 140) return res.status(400).end();
   if (col === 'questions') {
-    const p = pinOk(req); if (p !== 'ok') return res.status(p === 'locked' ? 429 : 403).json({ error: 'wrong code' });
+    const p = pinOk(req); if (p !== 'ok') return res.status(p === 'off' ? 503 : p === 'locked' ? 429 : 403).json({ error: 'wrong code' });
     if (!/^D\d+$/.test(id) || !Array.isArray(b.qs) || b.qs.length !== 7) return res.status(400).end();
     data.questions[id] = { qs: b.qs.map(t => str(t, 120)) };
   } else if (col === 'picks') {
@@ -89,7 +96,7 @@ app.put('/api/doc/:col/:id', (req, res) => {
 });
 
 app.delete('/api/doc/questions/:id', (req, res) => {
-  const p = pinOk(req); if (p !== 'ok') return res.status(p === 'locked' ? 429 : 403).json({ error: 'wrong code' });
+  const p = pinOk(req); if (p !== 'ok') return res.status(p === 'off' ? 503 : p === 'locked' ? 429 : 403).json({ error: 'wrong code' });
   delete data.questions[req.params.id]; save(); res.json({ ok: true });
 });
 
